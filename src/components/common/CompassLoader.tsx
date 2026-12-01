@@ -659,7 +659,7 @@ const PrayanaMedallion3DScene: React.FC = () => {
       <directionalLight position={[-4, 2, 3]} intensity={0.9} color="#FDF6E9" />
       <directionalLight position={[0, -3, 2]} intensity={0.65} color="#CBD5E1" />
 
-      <group ref={medallionRef} scale={1.16}>
+      <group ref={medallionRef} scale={0.98}>
         {/* Outer Double Steel-Chrome Bezel + Dark Lead Separator Ring */}
         <mesh position={[0, 0, 0.008]}>
           <torusGeometry args={[1.0, 0.032, 24, 96]} />
@@ -975,7 +975,7 @@ export const CompassLoader: React.FC<CompassLoaderProps> = ({
         >
           <Canvas
             dpr={[1, 1.5]}
-            camera={{ position: [0, 0, 3.1], fov: 40 }}
+            camera={{ position: [0, 0, 3.25], fov: 40 }}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
             className="w-full h-full"
           >
