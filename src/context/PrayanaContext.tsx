@@ -46,6 +46,8 @@ import {
   subscribeToAuth,
   signInWithEmail,
   signUpWithEmail,
+  resendVerificationEmail,
+  refreshCurrentUserVerification,
   signInWithGoogle,
   signOutUser,
   clearLegacyGlobalCache,
@@ -119,8 +121,11 @@ interface PrayanaContextType {
   currentUser: AuthUser | null;
   isAuthenticated: boolean;
   isHydrating: boolean;
+  pendingVerificationEmail: string | null;
+  resendSignupVerification: () => Promise<void>;
+  completeSignupVerification: () => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
-  registerWithEmail: (name: string, age: number, email: string, pass: string, mobility: MobilityLevel) => Promise<void>;
+  registerWithEmail: (name: string, email: string, pass: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   demoBypass: () => void;
   logoutUser: () => Promise<void>;
@@ -186,6 +191,11 @@ interface PrayanaContextType {
   reorderDayRouteStops: (newDayOrder: MonolithStop[]) => void;
   moveStopToDay: (stopId: string, targetDay: number) => void;
   updateRouteStop: (id: string, updates: Partial<MonolithStop>) => void;
+  setStopVisitStatus: (stopId: string, visitStatus: 'UPCOMING' | 'VISITED' | 'SKIPPED') => void;
+  autoRerouteFromLocation: (
+    userCoords: { lat: number; lng: number },
+    applyReroute?: boolean
+  ) => { autoVisitedTitles: string[]; nextStopId: string | null; nextStopTitle: string | null };
   removeRouteStop: (id: string) => void;
   insertStopIntoRoute: (stop: MonolithStop) => void;
   applyWizardRouteStops: (stops: MonolithStop[]) => void;
@@ -360,6 +370,8 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<AppView>('AUTH');
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const verificationPendingRef = useRef<string | null>(null);
 
   const [isPreloaderActive, setIsPreloaderActive] = useState<boolean>(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -417,12 +429,26 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
     mobility?: MobilityLevel;
   } | null>(null);
 
+  const [diningReservations, setDiningReservations] = useState<Record<string, DiningReservation>>({});
+  const [stayReservations, setStayReservations] = useState<Record<string, StayReservation>>({});
+  const [incomingTripInvites, setIncomingTripInvites] = useState<TripInvite[]>([]);
+  const [outgoingTripInvites, setOutgoingTripInvites] = useState<TripInvite[]>([]);
+  const [sharedTrips, setSharedTrips] = useState<SharedTrip[]>([]);
+  const [communityAlerts, setCommunityAlerts] = useState<CommunityAlert[]>([]);
+  const [destinationAdvisories, setDestinationAdvisories] = useState<DestinationAdvisoriesResponse | null>(null);
+  const [advisoriesLoading, setAdvisoriesLoading] = useState<boolean>(false);
+
   const resetWorkspaceState = useCallback(() => {
     setTravelers([]);
     setActiveTravelerId('');
     setConnectedFriends([]);
     setIncomingInvites([]);
     setOutgoingInvites([]);
+    setIncomingTripInvites([]);
+    setOutgoingTripInvites([]);
+    setSharedTrips([]);
+    setDiningReservations({});
+    setStayReservations({});
     setIntakeMode('MANUAL');
     setActiveDestinationId('hampi');
     setRouteStops(INITIAL_DESTINATIONS[0].stops);
@@ -437,6 +463,8 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setIsPrimaryOnboarding(false);
     setOnboardingPrefill(null);
     setIsIntakeModalOpen(false);
+    setPendingVerificationEmail(null);
+    verificationPendingRef.current = null;
   }, []);
 
   // Sync Firebase Auth session & hydrate Firestore state strictly isolated per uid
@@ -515,7 +543,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIsPrimaryOnboarding(false);
         setIsIntakeModalOpen(false);
         hydratedUidRef.current = user.uid;
-        setActiveView(prev => (prev === 'AUTH' ? 'GALLERY_HOME' : prev));
+        if (!verificationPendingRef.current) {
+          setActiveView(prev => (prev === 'AUTH' ? 'GALLERY_HOME' : prev));
+        }
         setIsProfilesLoading(false);
         return;
       }
@@ -561,7 +591,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setExpenses(Array.isArray(snapshot.expenses) ? snapshot.expenses : []);
         setWishlistIds(Array.isArray(snapshot.wishlistIds) ? snapshot.wishlistIds : []);
         hydratedUidRef.current = user.uid;
-        setActiveView(prev => (prev === 'AUTH' ? 'GALLERY_HOME' : prev));
+        if (!verificationPendingRef.current) {
+          setActiveView(prev => (prev === 'AUTH' ? 'GALLERY_HOME' : prev));
+        }
       } finally {
         if (isMounted) {
           setIsProfilesLoading(false);
@@ -579,6 +611,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (isHydrating) return;
     if (!isAuthenticated || !currentUser || currentUser.isDemo) return;
+    if (pendingVerificationEmail || verificationPendingRef.current || activeView === 'AUTH') return;
     if (travelers.length === 0) {
       setOnboardingPrefill(prev => prev ?? {
         name: currentUser.displayName || currentUser.email?.split('@')[0] || '',
@@ -587,7 +620,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setEditingTravelerId(null);
       setIsIntakeModalOpen(true);
     }
-  }, [isHydrating, isAuthenticated, currentUser, travelers.length]);
+  }, [isHydrating, isAuthenticated, currentUser, travelers.length, pendingVerificationEmail, activeView]);
 
   // Firebase Auth Handlers
   const loginWithEmail = async (email: string, pass: string) => {
@@ -608,29 +641,46 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const registerWithEmail = async (
     name: string,
-    age: number,
     email: string,
-    pass: string,
-    mobility: MobilityLevel
+    pass: string
   ) => {
     clearDemoCache();
     resetWorkspaceState();
+    const cleanEmail = email.trim();
+    verificationPendingRef.current = cleanEmail;
     setOnboardingPrefill({
       name: name.trim(),
-      age: Number(age) || 30,
-      mobility,
+      age: 28,
+      mobility: 'Full Mobility',
     });
     setIsProfilesLoading(true);
     try {
-      const user = await signUpWithEmail(email, pass, name);
+      const user = await signUpWithEmail(cleanEmail, pass, name);
       setCurrentUser(user);
       setIsAuthenticated(true);
+      setPendingVerificationEmail(cleanEmail);
       localStorage.setItem('prayana_auth_authenticated', 'true');
-      setActiveView('GALLERY_HOME');
+      setActiveView('AUTH');
     } catch (err) {
+      verificationPendingRef.current = null;
+      setPendingVerificationEmail(null);
       setIsProfilesLoading(false);
       throw err;
     }
+  };
+
+  const resendSignupVerification = async () => {
+    await resendVerificationEmail();
+  };
+
+  const completeSignupVerification = async () => {
+    const verified = await refreshCurrentUserVerification().catch(() => false);
+    if (verified && currentUser) {
+      setCurrentUser({ ...currentUser, emailVerified: true });
+    }
+    verificationPendingRef.current = null;
+    setPendingVerificationEmail(null);
+    setActiveView('GALLERY_HOME');
   };
 
   const loginWithGoogle = async () => {
@@ -697,7 +747,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setBleHrLocked(false);
     setIsFitbandSimActive(false);
     hydratedUidRef.current = null;
+    verificationPendingRef.current = null;
     resetWorkspaceState();
+    dismissIncomingTripImport();
     await signOutUser();
     clearDemoCache();
     setCurrentUser(null);
@@ -931,12 +983,6 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [routeStops, activeStopId]);
 
   const [activeTrip, setActiveTrip] = useState<ActiveTrip>(INITIAL_ACTIVE_TRIP);
-  const [incomingTripInvites, setIncomingTripInvites] = useState<TripInvite[]>([]);
-  const [outgoingTripInvites, setOutgoingTripInvites] = useState<TripInvite[]>([]);
-  const [sharedTrips, setSharedTrips] = useState<SharedTrip[]>([]);
-  const [communityAlerts, setCommunityAlerts] = useState<CommunityAlert[]>([]);
-  const [destinationAdvisories, setDestinationAdvisories] = useState<DestinationAdvisoriesResponse | null>(null);
-  const [advisoriesLoading, setAdvisoriesLoading] = useState<boolean>(false);
 
   const activeDay = Math.max(1, Math.min(activeTrip.totalDays || 1, activeTrip.dayIndex || 1));
 
@@ -953,9 +999,6 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isStormDisrupted, setIsStormDisrupted] = useState<boolean>(false);
   const [placesData, setPlacesData] = useState<PlacesApiResponse | null>(null);
   const [placesLoading, setPlacesLoading] = useState<boolean>(false);
-
-  const [diningReservations, setDiningReservations] = useState<Record<string, DiningReservation>>({});
-  const [stayReservations, setStayReservations] = useState<Record<string, StayReservation>>({});
 
   useEffect(() => {
     try {
@@ -1525,6 +1568,113 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
       persistTrip(activeTrip, activeUid, { activeDestinationId, routeStops: next, rebalanceApplied });
       return next;
     });
+  };
+
+  const setStopVisitStatus = (stopId: string, visitStatus: 'UPCOMING' | 'VISITED' | 'SKIPPED') => {
+    setRouteStops(prev => {
+      const next = prev.map(s =>
+        s.id === stopId
+          ? {
+              ...s,
+              visitStatus,
+              visitedAt: visitStatus === 'VISITED' ? new Date().toISOString() : undefined,
+            }
+          : s
+      );
+      persistTrip(activeTrip, activeUid, { activeDestinationId, routeStops: next, rebalanceApplied });
+      return next;
+    });
+  };
+
+  const haversineMeters = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+    const R = 6371000;
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const autoRerouteFromLocation = (
+    userCoords: { lat: number; lng: number },
+    applyReroute = true
+  ): { autoVisitedTitles: string[]; nextStopId: string | null; nextStopTitle: string | null } => {
+    const autoVisitedTitles: string[] = [];
+    let nextStopId: string | null = null;
+    let nextStopTitle: string | null = null;
+
+    setRouteStops(prev => {
+      const nowIso = new Date().toISOString();
+      const updated = prev.map(s => {
+        if ((s.day ?? 1) !== activeDay) return s;
+        const currentStatus = s.visitStatus || 'UPCOMING';
+        if (currentStatus === 'UPCOMING' && s.coords) {
+          const dist = haversineMeters(userCoords.lat, userCoords.lng, s.coords.lat, s.coords.lng);
+          if (dist <= 150) {
+            autoVisitedTitles.push(s.title);
+            return { ...s, visitStatus: 'VISITED' as const, visitedAt: nowIso };
+          }
+        }
+        return s;
+      });
+
+      const currentDayStops = updated.filter(s => (s.day ?? 1) === activeDay);
+      const otherDaysStops = updated.filter(s => (s.day ?? 1) !== activeDay);
+
+      if (applyReroute) {
+        const settledOrPinned = currentDayStops.filter(
+          s => s.visitStatus === 'VISITED' || s.visitStatus === 'SKIPPED' || s.isPinned
+        );
+        const remainingFlex = currentDayStops.filter(
+          s => (s.visitStatus || 'UPCOMING') === 'UPCOMING' && !s.isPinned
+        );
+
+        // Nearest-neighbor ordering from user's live GPS position for upcoming unpinned stops
+        const sortedFlex: MonolithStop[] = [];
+        let cursor = userCoords;
+        const pool = [...remainingFlex];
+        while (pool.length > 0) {
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          pool.forEach((cand, i) => {
+            if (!cand.coords) return;
+            const d = haversineMeters(cursor.lat, cursor.lng, cand.coords.lat, cand.coords.lng);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = i;
+            }
+          });
+          const [picked] = pool.splice(bestIdx, 1);
+          sortedFlex.push(picked);
+          if (picked.coords) cursor = picked.coords;
+        }
+
+        const mergedDay = recalculateDayTimings([...settledOrPinned, ...sortedFlex], activeDay);
+        const nextUpcoming = mergedDay.find(
+          s => (s.day ?? 1) === activeDay && (s.visitStatus || 'UPCOMING') === 'UPCOMING'
+        );
+        if (nextUpcoming) {
+          nextStopId = nextUpcoming.id;
+          nextStopTitle = nextUpcoming.title;
+        }
+        persistTrip(activeTrip, activeUid, { activeDestinationId, routeStops: mergedDay, rebalanceApplied });
+        return [...otherDaysStops, ...mergedDay.filter(s => (s.day ?? 1) === activeDay)];
+      }
+
+      const nextUpcoming = currentDayStops.find(s => (s.visitStatus || 'UPCOMING') === 'UPCOMING');
+      if (nextUpcoming) {
+        nextStopId = nextUpcoming.id;
+        nextStopTitle = nextUpcoming.title;
+      }
+      if (autoVisitedTitles.length > 0) {
+        persistTrip(activeTrip, activeUid, { activeDestinationId, routeStops: updated, rebalanceApplied });
+      }
+      return updated;
+    });
+
+    return { autoVisitedTitles, nextStopId, nextStopTitle };
   };
 
   const removeRouteStop = (id: string) => {
@@ -2478,6 +2628,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
         currentUser,
         isAuthenticated,
         isHydrating,
+        pendingVerificationEmail,
+        resendSignupVerification,
+        completeSignupVerification,
         loginWithEmail,
         registerWithEmail,
         loginWithGoogle,
@@ -2539,6 +2692,8 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
         reorderDayRouteStops,
         moveStopToDay,
         updateRouteStop,
+        setStopVisitStatus,
+        autoRerouteFromLocation,
         removeRouteStop,
         insertStopIntoRoute,
         applyWizardRouteStops,

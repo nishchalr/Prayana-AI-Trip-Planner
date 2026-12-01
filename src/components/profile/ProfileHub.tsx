@@ -128,13 +128,13 @@ export const ProfileHub: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[rgba(242,240,235,0.12)] gap-4 pr-12 lg:pr-0">
         <div>
           <div className="text-[11px] font-mono text-ink-secondary tracking-widest uppercase mb-1">
-            CO-TRAVELLERS // APP FRIENDS &amp; MANUAL COMPANIONS
+            CO-TRAVELLERS &amp; FRIENDS
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl text-ink-primary tracking-tight">
-            Traveler Cohort & Vitals
+            Travel Group &amp; Health Profiles
           </h1>
           <p className="font-sans text-[13px] text-ink-secondary mt-0.5">
-            Permanent Primary Self-Profile (@username + DOB), connected app friends, physiological limits, and Google Health wearables.
+            Manage your own profile, connected friends, health &amp; diet goals, and walking comfort preferences.
           </p>
         </div>
 

@@ -32,6 +32,8 @@ import {
   signOut,
   onAuthStateChanged,
   updateProfile,
+  sendEmailVerification,
+  reload,
   User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -60,6 +62,7 @@ export interface AuthUser {
   email: string | null;
   displayName: string | null;
   photoURL?: string | null;
+  emailVerified?: boolean;
   isDemo?: boolean;
 }
 
@@ -124,6 +127,7 @@ function toAuthUser(fbUser: FirebaseUser): AuthUser {
     email: fbUser.email,
     displayName: fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : 'Traveler'),
     photoURL: fbUser.photoURL,
+    emailVerified: fbUser.emailVerified,
     isDemo: false,
   };
 }
@@ -179,11 +183,18 @@ export async function signUpWithEmail(
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
   await updateProfile(cred.user, { displayName: cleanName });
 
+  try {
+    await sendEmailVerification(cred.user);
+  } catch (err) {
+    console.warn('Email verification dispatch warning:', err);
+  }
+
   const authUser: AuthUser = {
     uid: cred.user.uid,
     email: cred.user.email,
     displayName: cleanName,
     photoURL: cred.user.photoURL,
+    emailVerified: cred.user.emailVerified,
     isDemo: false,
   };
   localStorage.setItem('prayana_auth_user', JSON.stringify(authUser));
@@ -196,6 +207,7 @@ export async function signUpWithEmail(
           uid: authUser.uid,
           email: authUser.email,
           displayName: cleanName,
+          emailVerified: cred.user.emailVerified,
           createdAt: new Date().toISOString(),
           lastLoginAt: new Date().toISOString(),
         },
@@ -207,6 +219,19 @@ export async function signUpWithEmail(
   }
 
   return authUser;
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  if (!auth?.currentUser) {
+    throw new Error('auth/no-current-user');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function refreshCurrentUserVerification(): Promise<boolean> {
+  if (!auth?.currentUser) return false;
+  await reload(auth.currentUser);
+  return Boolean(auth.currentUser.emailVerified);
 }
 
 /**
@@ -255,9 +280,14 @@ export async function signOutUser(): Promise<void> {
       console.warn('Firebase signOut warning:', e);
     }
   }
-  localStorage.removeItem('prayana_auth_user');
-  localStorage.removeItem('prayana_auth_authenticated');
-  localStorage.removeItem('prayana_auth_demo');
+  try {
+    const keysToRemove = Object.keys(localStorage).filter(
+      k => k.startsWith('prayana_') && k !== 'prayana_theme'
+    );
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch {
+    // ignore storage errors
+  }
   clearLegacyGlobalCache();
 }
 

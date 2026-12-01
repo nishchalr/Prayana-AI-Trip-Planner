@@ -76,7 +76,7 @@ export const MyProfilePage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--hairline)]">
           <div>
             <div className="text-[11px] text-[var(--ink-muted)] tracking-widest uppercase">
-              PERSONAL IDENTITY // SELF DOSSIER
+              MY PROFILE &amp; PREFERENCES
             </div>
             <h1 className="font-serif text-4xl text-[var(--ink-primary)] tracking-tight mt-0.5">
               {self?.name || currentUser?.displayName || 'Traveler Profile'}
@@ -129,34 +129,34 @@ export const MyProfilePage: React.FC = () => {
           <div className="p-4 prayana-glass">
             <div className="text-[10px] text-[var(--ink-muted)] uppercase tracking-widest flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-semantic-nominal" />
-              <span>BLE WEARABLE STATUS</span>
+              <span>SMARTWATCH &amp; HEART RATE</span>
             </div>
             <div className="text-lg font-bold text-[var(--ink-primary)] mt-1">
-              {bleConnectedDevice ? `${bleConnectedDevice} (${liveVitals.heartRate} BPM)` : `${liveVitals.heartRate} BPM · STANDBY`}
+              {bleConnectedDevice ? `${bleConnectedDevice} (${liveVitals.heartRate} BPM)` : `${liveVitals.heartRate} BPM · Standby`}
             </div>
             <button
               type="button"
               onClick={() => setIsVitalsDrawerOpen(true)}
-              className="text-[11px] underline text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] mt-1 cursor-pointer"
+              className="mt-2 px-2.5 py-1 border border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[11px] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] cursor-pointer"
             >
-              OPEN WEARABLE &amp; VITALS DRAWER
+              Open Watch &amp; Vitals
             </button>
           </div>
 
           <div className="p-4 prayana-glass">
             <div className="text-[10px] text-[var(--ink-muted)] uppercase tracking-widest flex items-center gap-1.5">
               <Bookmark className="w-3.5 h-3.5" />
-              <span>SAVED STOPS &amp; TRIPS</span>
+              <span>SAVED PLACES &amp; TRIPS</span>
             </div>
             <div className="text-lg font-bold text-[var(--ink-primary)] mt-1">
-              {wishlistIds.length} SAVED · {hasPlannedTrip ? '1 ACTIVE TRIP' : '0 PLANNED'}
+              {wishlistIds.length} Saved · {hasPlannedTrip ? '1 Active Trip' : '0 Planned'}
             </div>
             <button
               type="button"
               onClick={() => setActiveView('ITINERARY_OUTPUT')}
-              className="text-[11px] underline text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] mt-1 cursor-pointer"
+              className="mt-2 px-2.5 py-1 border border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[11px] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] cursor-pointer"
             >
-              OPEN ITINERARY WORKSPACE
+              Open Itinerary
             </button>
           </div>
 
@@ -166,14 +166,14 @@ export const MyProfilePage: React.FC = () => {
               <span>CO-TRAVELLERS</span>
             </div>
             <div className="text-lg font-bold text-[var(--ink-primary)] mt-1">
-              {travelers.filter((t) => !t.isPrimarySelf).length} IN COHORT
+              {travelers.filter((t) => !t.isPrimarySelf).length} Companions
             </div>
             <button
               type="button"
               onClick={() => setActiveView('PROFILES')}
-              className="text-[11px] underline text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] mt-1 cursor-pointer"
+              className="mt-2 px-2.5 py-1 border border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[11px] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] cursor-pointer"
             >
-              MANAGE CO-TRAVELLERS &amp; FRIENDS
+              Manage Co-Travellers
             </button>
           </div>
         </div>

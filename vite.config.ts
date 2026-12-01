@@ -13,7 +13,7 @@ export default defineConfig({
         name: 'PRAYANA — AI-Powered Dynamic Trip Planner',
         short_name: 'PRAYANA',
         description:
-          'Brutalist Architectural Noir AI-Powered Dynamic Trip Planner with wearable health telemetry, spatial 3D monument stage, and effort-aware routing.',
+          'Prayana — Smart travel planner with 3D previews, adaptive itineraries, live maps, and health-conscious trip pacing.',
         theme_color: '#0E0E0E',
         background_color: '#0E0E0E',
         display: 'standalone',

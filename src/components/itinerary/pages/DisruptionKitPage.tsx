@@ -506,8 +506,8 @@ export const DisruptionKitPage: React.FC = () => {
           theme={theme}
           statusText={
             isStormDisrupted
-              ? 'REROUTING OUTDOOR NODES INDOORS...'
-              : 'RESTORING CLEAR SKY CORRIDOR...'
+              ? 'Updating outdoor stops to sheltered indoor venues...'
+              : 'Restoring your clear-weather schedule...'
           }
         />
       )}

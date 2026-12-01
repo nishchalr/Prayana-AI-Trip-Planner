@@ -286,7 +286,7 @@ export const CopilotDrawer: React.FC = () => {
                   <CompassLoader
                     variant="inline"
                     theme={theme}
-                    statusText="SYNTHESIZING PRAYANA AI ROUTE MUTATION..."
+                    statusText="Updating your route..."
                   />
                 )}
               </div>

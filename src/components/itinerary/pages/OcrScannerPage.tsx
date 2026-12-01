@@ -812,7 +812,7 @@ export const OcrScannerPage: React.FC = () => {
                 <CompassLoader
                   variant="overlay"
                   theme={theme}
-                  statusText="TRANSLATING & SCREENING INPUT..."
+                  statusText="Scanning & translating menu..."
                 />
               ) : uploadedPhotos.length > 0 ? (
                 <div className="relative z-10 w-full space-y-2" onClick={(e) => e.stopPropagation()}>
@@ -1398,7 +1398,7 @@ export const OcrScannerPage: React.FC = () => {
             ref={dishModalRef}
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-lg max-h-[86vh] overflow-y-auto border p-5 space-y-4 shadow-2xl transform-gpu prayana-glass ${cardSurface}`}
+            className="w-full max-w-lg max-h-[86vh] overflow-y-auto overscroll-contain border border-[var(--hairline-strong)] p-5 space-y-4 shadow-2xl transform-gpu prayana-glass text-[var(--ink-primary)]"
           >
               <div className="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3">
                 <div>
@@ -1576,7 +1576,7 @@ export const OcrScannerPage: React.FC = () => {
             <motion.div
               {...FLUID_MODAL_TRANSITION}
               onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-md max-h-[86vh] overflow-y-auto border p-4 space-y-3 shadow-2xl transform-gpu prayana-glass ${cardSurface}`}
+              className="w-full max-w-md max-h-[86vh] overflow-y-auto overscroll-contain border border-[var(--hairline-strong)] p-4 space-y-3 shadow-2xl transform-gpu prayana-glass text-[var(--ink-primary)]"
             >
               <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
                 <span className="font-bold text-[12px] text-[var(--ink-primary)] uppercase">
@@ -1804,7 +1804,7 @@ export const OcrScannerPage: React.FC = () => {
             ref={editorModalRef}
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-3xl max-h-[86vh] overflow-y-auto border p-5 space-y-4 shadow-2xl transform-gpu prayana-glass ${cardSurface}`}
+            className="w-full max-w-3xl max-h-[86vh] overflow-y-auto overscroll-contain border border-[var(--hairline-strong)] p-5 space-y-4 shadow-2xl transform-gpu prayana-glass text-[var(--ink-primary)]"
           >
             <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-3">
               <div>

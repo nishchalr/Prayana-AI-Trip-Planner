@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { usePrayana } from '../../context/PrayanaContext';
 import { CompassLoader } from '../common/CompassLoader';
 import { PrayanaDatePicker, getTodayIso } from '../common/PrayanaDatePicker';
-import { computeTotalDays, distributeStopsAcrossDays } from '../../utils/multiDayUtils';
+import { computeTotalDays, distributeStopsAcrossDays, recalculateDayTimings } from '../../utils/multiDayUtils';
 import { MonolithStop } from '../../types';
 import { FLUID_BACKDROP_TRANSITION, FLUID_MODAL_TRANSITION } from '../../motion/fluidTokens';
 import { useGsapModal } from '../../motion/gsapAnimations';
@@ -193,7 +193,7 @@ export const TripWizardModal: React.FC = () => {
     const chosenStops = currentDest.stops.filter(s => selectedPoiIds.includes(s.id));
     const distributedStops =
       draftStops.length > 0
-        ? draftStops
+        ? [...draftStops].sort((a, b) => (a.day ?? 1) - (b.day ?? 1))
         : distributeStopsAcrossDays(
             chosenStops.length > 0 ? chosenStops : currentDest.stops,
             totalDays,
@@ -292,11 +292,11 @@ export const TripWizardModal: React.FC = () => {
             <CompassLoader
               variant="overlay"
               theme={theme}
-              statusText="SYNTHESIZING 3-STEP EXPEDITION CORRIDOR..."
+              statusText="Creating your itinerary..."
             />
           )}
           {/* Header */}
-          <div className="p-5 border-b border-[rgba(242,240,235,0.12)] flex items-center justify-between bg-[#161616]">
+          <div className="p-5 border-b border-[var(--hairline)] flex items-center justify-between bg-[var(--bg-surface)]/45">
             <div>
               <div className="text-[11px] text-ink-secondary tracking-widest uppercase">
                 PRAYANA TRIP PLANNER WIZARD // STAGE 0{step} OF 03
@@ -428,9 +428,9 @@ export const TripWizardModal: React.FC = () => {
                         currentDest.stops
                       )
                     }
-                    className="text-[10px] underline text-ink-secondary hover:text-ink-primary cursor-pointer"
+                    className="px-2.5 py-1 border border-[rgba(242,240,235,0.2)] bg-[#1B1B1B] text-[10px] font-bold text-ink-primary hover:border-ink-primary transition-colors cursor-pointer"
                   >
-                    {advisoriesLoading ? 'CHECKING...' : 'REFRESH CHECK'}
+                    {advisoriesLoading ? 'Checking...' : 'Refresh Check'}
                   </button>
                 </div>
                 {destinationAdvisories?.weather_summary && (
@@ -987,9 +987,9 @@ export const TripWizardModal: React.FC = () => {
 
               {/* Customizable Day-Wise Schedule Preview */}
               <div className="p-3.5 border border-[rgba(242,240,235,0.14)] bg-[#161616] space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] uppercase tracking-widest border-b border-[rgba(242,240,235,0.08)] pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-widest border-b border-[rgba(242,240,235,0.08)] pb-2">
                   <span className="text-ink-primary font-bold">
-                    CUSTOMIZABLE DAY-WISE SCHEDULE PREVIEW ({draftStops.length} STOPS · {days} DAYS)
+                    DAY-WISE SCHEDULE PREVIEW ({draftStops.length} STOPS · {days} DAYS)
                   </span>
                   <button
                     type="button"
@@ -1003,13 +1003,13 @@ export const TripWizardModal: React.FC = () => {
                         )
                       );
                     }}
-                    className="text-[10px] underline text-ink-secondary hover:text-ink-primary cursor-pointer"
+                    className="mono-hud-btn px-2.5 py-1 bg-[var(--ink-primary)] text-[var(--bg-canvas)] font-bold text-[10px] border border-[var(--ink-primary)] cursor-pointer shrink-0"
                   >
-                    AUTO-BALANCE
+                    Balance Across Days
                   </button>
                 </div>
 
-                <div data-lenis-prevent className="space-y-2 max-h-52 overflow-y-auto overscroll-contain pr-1">
+                <div data-lenis-prevent className="space-y-2 max-h-56 overflow-y-auto overscroll-contain pr-1">
                   {Array.from({ length: days }, (_, i) => i + 1).map((dayNum) => {
                     const stopsForDay = draftStops.filter(s => (s.day ?? 1) === dayNum);
                     return (
@@ -1018,68 +1018,79 @@ export const TripWizardModal: React.FC = () => {
                           DAY {String(dayNum).padStart(2, '0')} ({stopsForDay.length} STOPS)
                         </div>
                         {stopsForDay.length === 0 ? (
-                          <div className="text-[10px] text-ink-muted italic">Rest / buffer day — assign any stop below.</div>
+                          <div className="text-[10px] text-ink-muted italic">Rest / flexible day — move any stop to this day using its dropdown.</div>
                         ) : (
-                          stopsForDay.map((stop) => {
-                            const globalIdx = draftStops.findIndex(s => s.id === stop.id);
+                          stopsForDay.map((stop, dayIdx) => {
+                            const reorderWithinDay = (dir: -1 | 1) => {
+                              const targetIdx = dayIdx + dir;
+                              if (targetIdx < 0 || targetIdx >= stopsForDay.length) return;
+                              setDraftStops(prev => {
+                                const dayBucket = prev.filter(s => (s.day ?? 1) === dayNum);
+                                const otherBuckets = prev.filter(s => (s.day ?? 1) !== dayNum);
+                                const nextDayBucket = [...dayBucket];
+                                [nextDayBucket[dayIdx], nextDayBucket[targetIdx]] = [
+                                  nextDayBucket[targetIdx],
+                                  nextDayBucket[dayIdx],
+                                ];
+                                return recalculateDayTimings([...otherBuckets, ...nextDayBucket], dayNum);
+                              });
+                            };
+                            const moveToOtherDay = (nextDay: number) => {
+                              if (nextDay === dayNum) return;
+                              setDraftStops(prev => {
+                                const without = prev.filter(s => s.id !== stop.id);
+                                const updated = [...without, { ...stop, day: nextDay }];
+                                return recalculateDayTimings(
+                                  recalculateDayTimings(updated, dayNum),
+                                  nextDay
+                                );
+                              });
+                            };
                             return (
                               <div
                                 key={stop.id}
-                                className="flex items-center justify-between gap-2 text-[11px] py-1 px-2 bg-[#181818] border border-[rgba(242,240,235,0.08)]"
+                                className="flex items-center justify-between gap-2 text-[11px] py-1.5 px-2 bg-[#181818] border border-[rgba(242,240,235,0.08)]"
                               >
-                                <span className="truncate text-ink-primary font-semibold flex-1">{stop.title}</span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-ink-primary font-semibold">{stop.title}</div>
+                                  <div className="text-[10px] text-ink-muted truncate">{stop.optimalTime} · {stop.dwellMinutes}m</div>
+                                </div>
                                 <div className="flex items-center gap-1 shrink-0">
-                                  <select
-                                    aria-label={`Assign ${stop.title} to day`}
-                                    value={dayNum}
-                                    onChange={(e) => {
-                                      const nextDay = Number(e.target.value);
-                                      setDraftStops(prev =>
-                                        prev.map(s => (s.id === stop.id ? { ...s, day: nextDay } : s))
-                                      );
-                                    }}
-                                    className="bg-[#121212] border border-[rgba(242,240,235,0.2)] px-1 py-0.5 text-[10px] text-ink-primary"
-                                  >
-                                    {Array.from({ length: days }, (_, k) => k + 1).map(d => (
-                                      <option key={d} value={d}>DAY {String(d).padStart(2, '0')}</option>
-                                    ))}
-                                  </select>
+                                  {days > 1 && (
+                                    <select
+                                      aria-label={`Assign ${stop.title} to day`}
+                                      value={dayNum}
+                                      onChange={(e) => moveToOtherDay(Number(e.target.value))}
+                                      className="bg-[#121212] border border-[rgba(242,240,235,0.2)] px-1.5 py-0.5 text-[10px] text-ink-primary cursor-pointer"
+                                    >
+                                      {Array.from({ length: days }, (_, k) => k + 1).map(d => (
+                                        <option key={d} value={d}>DAY {String(d).padStart(2, '0')}</option>
+                                      ))}
+                                    </select>
+                                  )}
                                   <button
                                     type="button"
-                                    disabled={globalIdx <= 0}
-                                    onClick={() => {
-                                      if (globalIdx <= 0) return;
-                                      setDraftStops(prev => {
-                                        const copy = [...prev];
-                                        [copy[globalIdx - 1], copy[globalIdx]] = [copy[globalIdx], copy[globalIdx - 1]];
-                                        return copy;
-                                      });
-                                    }}
-                                    className="p-0.5 text-ink-secondary hover:text-ink-primary disabled:opacity-30 cursor-pointer"
-                                    title="Move up"
+                                    disabled={dayIdx <= 0}
+                                    onClick={() => reorderWithinDay(-1)}
+                                    className="p-1 border border-[rgba(242,240,235,0.14)] text-ink-secondary hover:text-ink-primary disabled:opacity-30 cursor-pointer"
+                                    title="Move earlier in day"
                                   >
                                     <ArrowUp className="w-3 h-3" />
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={globalIdx >= draftStops.length - 1}
-                                    onClick={() => {
-                                      if (globalIdx >= draftStops.length - 1) return;
-                                      setDraftStops(prev => {
-                                        const copy = [...prev];
-                                        [copy[globalIdx], copy[globalIdx + 1]] = [copy[globalIdx + 1], copy[globalIdx]];
-                                        return copy;
-                                      });
-                                    }}
-                                    className="p-0.5 text-ink-secondary hover:text-ink-primary disabled:opacity-30 cursor-pointer"
-                                    title="Move down"
+                                    disabled={dayIdx >= stopsForDay.length - 1}
+                                    onClick={() => reorderWithinDay(1)}
+                                    className="p-1 border border-[rgba(242,240,235,0.14)] text-ink-secondary hover:text-ink-primary disabled:opacity-30 cursor-pointer"
+                                    title="Move later in day"
                                   >
                                     <ArrowDown className="w-3 h-3" />
                                   </button>
                                   <button
                                     type="button"
+                                    disabled={draftStops.length <= 1}
                                     onClick={() => setDraftStops(prev => prev.filter(s => s.id !== stop.id))}
-                                    className="p-0.5 text-ink-muted hover:text-semantic-hazard cursor-pointer"
+                                    className="p-1 border border-[rgba(242,240,235,0.14)] text-ink-muted hover:text-semantic-hazard disabled:opacity-30 cursor-pointer"
                                     title="Remove stop"
                                   >
                                     <Trash2 className="w-3 h-3" />
@@ -1095,39 +1106,41 @@ export const TripWizardModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* External Indian & Global Booking Portals */}
-              <div>
-                <div className="text-[11px] text-ink-muted uppercase tracking-widest mb-2">
-                  BOOKING &amp; LIVE TRACKING PORTALS
+              {/* External Indian & Global Booking Portals — ONLY shown for Public Transit */}
+              {transitMode === 'Public Transport' && (
+                <div>
+                  <div className="text-[11px] text-ink-muted uppercase tracking-widest mb-2">
+                    BOOKING &amp; LIVE TRACKING PORTALS
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-[10px]">
+                    {[
+                      { name: 'IRCTC', url: 'https://www.irctc.co.in' },
+                      { name: 'NTES', url: 'https://enquiry.indianrail.gov.in' },
+                      { name: 'REDBUS', url: 'https://www.redbus.in' },
+                      { name: 'KSRTC', url: 'https://ksrtc.in' },
+                      { name: 'FLIGHTAWARE', url: 'https://www.flightaware.com' },
+                      { name: 'G-FLIGHTS', url: 'https://www.google.com/travel/flights' },
+                    ].map((portal) => (
+                      <a
+                        key={portal.name}
+                        href={portal.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2 bg-[#181818] border border-[rgba(242,240,235,0.1)] hover:border-ink-primary text-ink-secondary hover:text-ink-primary transition-colors flex items-center justify-center gap-1"
+                      >
+                        <span>{portal.name}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-[10px]">
-                  {[
-                    { name: 'IRCTC', url: 'https://www.irctc.co.in' },
-                    { name: 'NTES', url: 'https://enquiry.indianrail.gov.in' },
-                    { name: 'REDBUS', url: 'https://www.redbus.in' },
-                    { name: 'KSRTC', url: 'https://ksrtc.in' },
-                    { name: 'FLIGHTAWARE', url: 'https://www.flightaware.com' },
-                    { name: 'G-FLIGHTS', url: 'https://www.google.com/travel/flights' },
-                  ].map((portal) => (
-                    <a
-                      key={portal.name}
-                      href={portal.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-2 bg-[#181818] border border-[rgba(242,240,235,0.1)] hover:border-ink-primary text-ink-secondary hover:text-ink-primary transition-colors flex items-center justify-center gap-1"
-                    >
-                      <span>{portal.name}</span>
-                      <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                    </a>
-                  ))}
-                </div>
-              </div>
+              )}
             </motion.div>
           )}
           </AnimatePresence>
 
           {/* Footer Navigation */}
-          <div className="p-4 border-t border-[rgba(242,240,235,0.12)] bg-[#151515] flex items-center justify-between">
+          <div className="p-4 border-t border-[var(--hairline)] bg-[var(--bg-surface)]/45 flex items-center justify-between">
             {step > 1 ? (
               <button
                 type="button"

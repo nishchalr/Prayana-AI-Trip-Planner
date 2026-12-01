@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import * as THREE from 'three';
 import { PrayanaLogo } from './PrayanaLogo';
 import {
   attachCompassAudioUnlockListeners,
@@ -17,8 +18,7 @@ interface CompassLoaderProps {
 const CLICK_MILESTONES = [18, 36, 54, 72, 88, 100];
 
 /**
- * Interactive canvas grid that smoothly bends radially outward around the
- * center Prayana logo and follows the live pointer, adapted from MechanicalGrid.
+ * Interactive canvas grid that smoothly bends radially outward around the center emblem.
  */
 const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
   isLight,
@@ -77,7 +77,6 @@ const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
       const cx = width / 2;
       const cy = height / 2;
 
-      // Radial gravitational warp around center logo + subtle breathing wave
       const cdx = wx - cx;
       const cdy = wy - cy;
       const cDist = Math.sqrt(cdx * cdx + cdy * cdy) || 0.001;
@@ -89,7 +88,6 @@ const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
         wy += (cdy / cDist) * push;
       }
 
-      // Secondary radial warp around active cursor
       const p = pointerRef.current;
       if (p.active) {
         const pdx = wx - p.x;
@@ -112,11 +110,11 @@ const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
 
       const baseLineAlpha = isLight
         ? compact
-          ? 0.09
-          : 0.14
+          ? 0.08
+          : 0.12
         : compact
-        ? 0.055
-        : 0.085;
+        ? 0.05
+        : 0.08;
       const strokeRgb = isLight ? '14, 14, 14' : '242, 240, 235';
       ctx.strokeStyle = `rgba(${strokeRgb}, ${baseLineAlpha})`;
       ctx.lineWidth = 1;
@@ -146,21 +144,6 @@ const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
         ctx.stroke();
       }
 
-      // Precision node crossmarks (+) near focal zones
-      const nodeAlpha = isLight ? (compact ? 0.14 : 0.24) : 0.18;
-      ctx.strokeStyle = `rgba(${strokeRgb}, ${nodeAlpha})`;
-      for (let i = 1; i < cols; i += 1) {
-        for (let j = 1; j < rows; j += 1) {
-          const [wx, wy] = warpPoint(i * GRID, j * GRID, elapsedSec);
-          ctx.beginPath();
-          ctx.moveTo(wx - 2.5, wy);
-          ctx.lineTo(wx + 2.5, wy);
-          ctx.moveTo(wx, wy - 2.5);
-          ctx.lineTo(wx, wy + 2.5);
-          ctx.stroke();
-        }
-      }
-
       rafId = requestAnimationFrame(draw);
     };
 
@@ -178,6 +161,166 @@ const BendingGridCanvas: React.FC<{ isLight: boolean; compact?: boolean }> = ({
     <canvas
       ref={canvasRef}
       className="pointer-events-none absolute inset-0 w-full h-full"
+    />
+  );
+};
+
+/**
+ * Lightweight Three.js 3D revolving wireframe + shaded globe centered inside the emblem.
+ */
+const RevolvingGlobe3D: React.FC<{ isLight: boolean; className?: string }> = ({
+  isLight,
+  className = '',
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'default',
+      });
+    } catch {
+      setWebglFailed(true);
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const parent = canvas.parentElement;
+    const size = Math.max(120, parent ? Math.min(parent.clientWidth, parent.clientHeight) : 160);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(size, size, false);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+    camera.position.set(0, 0.35, 3.6);
+    camera.lookAt(0, 0, 0);
+
+    const group = new THREE.Group();
+    group.rotation.z = THREE.MathUtils.degToRad(23.4);
+    scene.add(group);
+
+    // Core shaded metallic sphere
+    const coreGeo = new THREE.SphereGeometry(0.96, 32, 24);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: isLight ? '#E6E3DA' : '#191B20',
+      roughness: 0.38,
+      metalness: 0.72,
+      transparent: true,
+      opacity: isLight ? 0.85 : 0.88,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    group.add(coreMesh);
+
+    // Revolving meridian & latitude wireframe cage
+    const wireGeo = new THREE.SphereGeometry(1.0, 18, 12);
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: isLight ? '#181818' : '#EAE7E0',
+      wireframe: true,
+      transparent: true,
+      opacity: isLight ? 0.32 : 0.36,
+    });
+    const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+    group.add(wireMesh);
+
+    // Equatorial emerald orbit ring
+    const eqGeo = new THREE.TorusGeometry(1.04, 0.014, 12, 72);
+    const eqMat = new THREE.MeshBasicMaterial({
+      color: '#10B981',
+      transparent: true,
+      opacity: isLight ? 0.65 : 0.75,
+    });
+    const eqRing = new THREE.Mesh(eqGeo, eqMat);
+    eqRing.rotation.x = Math.PI / 2;
+    group.add(eqRing);
+
+    const keyLight = new THREE.DirectionalLight('#FFFFFF', 2.2);
+    keyLight.position.set(3, 3, 4);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#8FB29A', 1.4);
+    rimLight.position.set(-3, -2, 2);
+    scene.add(rimLight);
+
+    scene.add(new THREE.AmbientLight('#FFFFFF', 0.65));
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const animate = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      group.rotation.y += dt * 0.75;
+      renderer?.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      coreGeo.dispose();
+      coreMat.dispose();
+      wireGeo.dispose();
+      wireMat.dispose();
+      eqGeo.dispose();
+      eqMat.dispose();
+      renderer?.dispose();
+    };
+  }, [isLight]);
+
+  if (webglFailed) {
+    return (
+      <motion.svg
+        viewBox="0 0 100 100"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
+        className={`w-full h-full ${className}`}
+      >
+        <circle
+          cx="50"
+          cy="50"
+          r="42"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          opacity="0.35"
+        />
+        <ellipse
+          cx="50"
+          cy="50"
+          rx="20"
+          ry="42"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          opacity="0.35"
+        />
+        <ellipse
+          cx="50"
+          cy="50"
+          rx="42"
+          ry="16"
+          fill="none"
+          stroke="#10B981"
+          strokeWidth="1.2"
+          opacity="0.55"
+        />
+      </motion.svg>
+    );
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className={`pointer-events-none w-full h-full ${className}`}
     />
   );
 };
@@ -209,7 +352,7 @@ export const CompassLoader: React.FC<CompassLoaderProps> = ({
 
     const tick = (now: number) => {
       const t = Math.max(0, Math.min(1, (now - startTime) / DURATION_MS));
-      const eased = 1 - Math.pow(1 - t, 2.4);
+      const eased = 1 - Math.pow(1 - t, 2.2);
       const pct = Math.max(0, Math.min(100, Math.round(eased * 100)));
       setProgress(pct);
 
@@ -230,91 +373,72 @@ export const CompassLoader: React.FC<CompassLoaderProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [variant]);
 
-  const borderSubtle = isLight ? 'rgba(14, 14, 14, 0.16)' : 'rgba(242, 240, 235, 0.14)';
-  const borderStrong = isLight ? 'rgba(14, 14, 14, 0.38)' : 'rgba(242, 240, 235, 0.36)';
+  const borderSubtle = isLight ? 'rgba(14, 14, 14, 0.14)' : 'rgba(242, 240, 235, 0.14)';
   const bezelPrimary = isLight ? '#111111' : '#F2F0EB';
-  const bezelMuted = isLight ? 'rgba(17, 17, 17, 0.24)' : 'rgba(242, 240, 235, 0.24)';
+  const bezelMuted = isLight ? 'rgba(17, 17, 17, 0.18)' : 'rgba(242, 240, 235, 0.18)';
 
-  // Compact translucent 'overlay' and 'inline' variants for in-app operations
+  const ringRadius = 104;
+  const circumference = 2 * Math.PI * ringRadius;
+  const strokeDashoffset = circumference * (1 - progress / 100);
+
+  // Compact translucent 'overlay' and 'inline' variants for all in-app loading states
   if (variant !== 'fullscreen') {
     const isOverlay = variant === 'overlay';
     return (
       <div
         className={`${
           isOverlay
-            ? 'absolute inset-0 z-30 backdrop-blur-sm'
-            : 'relative w-full min-h-[168px] border border-[var(--hairline)] backdrop-blur-sm'
-        } flex flex-col items-center justify-center p-5 overflow-hidden select-none transition-colors duration-200 ${
+            ? 'absolute inset-0 z-30 backdrop-blur-md'
+            : 'relative w-full min-h-[200px] border border-[var(--hairline)] backdrop-blur-md'
+        } flex flex-col items-center justify-center p-6 overflow-hidden select-none transition-colors duration-200 ${
           isLight
-            ? 'bg-[#F4F3EF]/72 text-[#111111]'
-            : 'bg-[#0E0E0E]/60 text-[#F2F0EB]'
+            ? 'bg-[#F4F3EF]/82 text-[#111111]'
+            : 'bg-[#0E0E0E]/74 text-[#F2F0EB]'
         } ${className}`}
       >
         <BendingGridCanvas isLight={isLight} compact />
 
-        <div className="relative z-10 flex flex-col items-center space-y-3">
-          <div className="relative w-24 h-24 flex items-center justify-center">
-            <motion.svg
-              viewBox="0 0 120 120"
-              className="absolute inset-0 w-full h-full"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 7, repeat: Infinity, ease: 'linear' }}
-              style={{ willChange: 'transform' }}
-            >
+        <div className="relative z-10 flex flex-col items-center space-y-3.5">
+          <div className="relative w-32 h-32 flex items-center justify-center">
+            {/* Full 360 Smooth Circular Sweep Progress Ring */}
+            <svg viewBox="0 0 220 220" className="absolute inset-0 w-full h-full -rotate-90">
               <circle
-                cx="60"
-                cy="60"
-                r="54"
+                cx="110"
+                cy="110"
+                r={ringRadius}
                 fill="none"
                 stroke={bezelMuted}
-                strokeWidth="3.5"
-                strokeDasharray="24 10 8 10"
+                strokeWidth="3"
               />
-              <circle
-                cx="60"
-                cy="60"
-                r="54"
+              <motion.circle
+                cx="110"
+                cy="110"
+                r={ringRadius}
                 fill="none"
                 stroke={bezelPrimary}
                 strokeWidth="3.5"
-                strokeDasharray="42 298"
                 strokeLinecap="round"
+                strokeDasharray={`${circumference * 0.68} ${circumference * 0.32}`}
+                animate={{ rotate: 360 }}
+                transition={{ duration: 2.4, repeat: Infinity, ease: 'linear' }}
+                style={{ transformOrigin: '110px 110px' }}
               />
-            </motion.svg>
-            <motion.svg
-              viewBox="0 0 120 120"
-              className="absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)]"
-              animate={{ rotate: -360 }}
-              transition={{ duration: 5.5, repeat: Infinity, ease: 'linear' }}
-              style={{ willChange: 'transform' }}
-            >
-              <circle
-                cx="60"
-                cy="60"
-                r="50"
-                fill="none"
-                stroke={borderStrong}
-                strokeWidth="2.5"
-                strokeDasharray="16 14 4 14"
-              />
-            </motion.svg>
-            <motion.div
-              animate={{ rotate: [-12, 10, -7, 4, -2, 0] }}
-              transition={{
-                duration: 1.4,
-                times: [0, 0.2, 0.4, 0.6, 0.82, 1],
-                ease: [0.22, 1, 0.36, 1],
-                repeat: Infinity,
-                repeatDelay: 0.25,
-              }}
-              style={{ willChange: 'transform' }}
-            >
-              <PrayanaLogo className="w-12 h-12" showRing />
-            </motion.div>
+            </svg>
+
+            {/* 3D Revolving Globe centered inside the emblem */}
+            <div className="relative w-24 h-24 rounded-full flex items-center justify-center overflow-hidden">
+              <RevolvingGlobe3D isLight={isLight} className="absolute inset-0 opacity-90" />
+              <div className="relative z-10 p-1 rounded-full bg-[var(--bg-canvas)]/65 backdrop-blur-xs">
+                <PrayanaLogo className="w-11 h-11" showRing />
+              </div>
+            </div>
           </div>
 
-          <div className="font-mono text-[11px] sm:text-xs tracking-[0.16em] uppercase font-bold text-center">
-            [ {statusText || 'INITIALIZING CORRIDOR ENGINE...'} ]
+          <div className="text-center space-y-0.5">
+            <div className="font-serif text-lg tracking-tight">Prayana</div>
+            <div className="font-mono text-[11px] sm:text-xs tracking-wide opacity-80">
+              {statusText || 'Loading your trips & maps...'}
+            </div>
           </div>
         </div>
       </div>
@@ -327,179 +451,131 @@ export const CompassLoader: React.FC<CompassLoaderProps> = ({
         isLight ? 'bg-[#F4F3EF] text-[#111111]' : 'bg-[#0E0E0E] text-[#F2F0EB]'
       } ${className}`}
     >
-      {/* Interactive Bending Mechanical Grid Canvas */}
+      {/* Interactive Bending Coordinate Grid */}
       <BendingGridCanvas isLight={isLight} />
 
-      {/* Sweeping Calibration Hairlines */}
-      <motion.div
-        animate={{ y: ['-10vh', '110vh'] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: 'linear' }}
-        style={{
-          willChange: 'transform',
-          backgroundColor: isLight ? 'rgba(14, 14, 14, 0.14)' : 'rgba(242, 240, 235, 0.10)',
-        }}
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-      />
-      <motion.div
-        animate={{ x: ['-10vw', '110vw'] }}
-        transition={{ duration: 4.1, repeat: Infinity, ease: 'linear' }}
-        style={{
-          willChange: 'transform',
-          backgroundColor: isLight ? 'rgba(14, 14, 14, 0.12)' : 'rgba(242, 240, 235, 0.08)',
-        }}
-        className="pointer-events-none absolute inset-y-0 left-0 w-px"
-      />
-
-      {/* Animated Corner Registration Brackets ┌ ┐ └ ┘ */}
-      <motion.div
-        animate={{ opacity: [0.45, 0.9, 0.45] }}
-        transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute inset-4 sm:inset-6 font-mono text-base leading-none z-10 flex flex-col justify-between"
-        style={{ color: borderStrong }}
-      >
-        <div className="flex justify-between">
-          <span>┌</span>
-          <span>┐</span>
-        </div>
-        <div className="flex justify-between">
-          <span>└</span>
-          <span>┘</span>
-        </div>
-      </motion.div>
-
-      {/* Top Architectural Header Bar (Mute Toggle Removed) */}
+      {/* Top Clean Header Bar */}
       <div
-        className="relative z-20 w-full flex items-center justify-between font-mono text-[11px] tracking-widest uppercase border-b pb-3"
+        className="relative z-20 w-full flex items-center justify-between text-xs tracking-wide border-b pb-3"
         style={{ borderColor: borderSubtle }}
       >
         <div className="flex items-center space-x-2">
           <span className="w-2 h-2 rounded-full bg-semantic-nominal animate-pulse" />
-          <span className="font-semibold">PRAYANA // BOOT_SEQUENCE</span>
+          <span className="font-serif text-base tracking-tight">Prayana</span>
         </div>
 
-        <span className="opacity-75">CORRIDOR TELEMETRY</span>
+        <span className="font-mono text-[11px] opacity-75">Preparing your workspace</span>
       </div>
 
-      {/* Center Outlined PrayanaLogo + Thick Counter-Rotating Compass Bezels + 0% -> 100% Counter */}
+      {/* Center Larger Emblem (w-36 h-36 sm:w-44 sm:h-44) + 3D Revolving Globe + Full 360 Circular SVG Ring */}
       <div className="relative z-20 flex flex-col items-center justify-center my-auto space-y-6">
-        <div className="relative w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
-          {/* Outer Thick Segmented Compass Bezel + Degree Ring (clockwise) */}
+        <div className="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center">
+          {/* Outer Rotating Smooth Compass Bezel */}
           <motion.svg
             viewBox="0 0 220 220"
             className="absolute inset-0 w-full h-full"
             animate={{ rotate: 360 }}
-            transition={{ duration: 10, repeat: Infinity, ease: 'linear' }}
+            transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
             style={{ willChange: 'transform' }}
           >
-            {/* Base thick segmented bezel */}
             <circle
               cx="110"
               cy="110"
-              r="100"
+              r="98"
               fill="none"
               stroke={bezelMuted}
-              strokeWidth="4"
-              strokeDasharray="36 12 10 12"
+              strokeWidth="1.25"
+              strokeDasharray="6 10"
             />
-            {/* Sweeping highlight arc */}
-            <circle
-              cx="110"
-              cy="110"
-              r="100"
-              fill="none"
-              stroke={bezelPrimary}
-              strokeWidth="4"
-              strokeDasharray="75 554"
-              strokeLinecap="butt"
-            />
-            {/* 12 degree ticks around the outer ring */}
-            {Array.from({ length: 12 }).map((_, i) => {
-              const angle = i * 30;
-              const isCardinal = i % 3 === 0;
+            {Array.from({ length: 24 }).map((_, i) => {
+              const angle = i * 15;
+              const isCardinal = i % 6 === 0;
               return (
                 <line
                   key={i}
                   x1="110"
-                  y1={isCardinal ? '4' : '8'}
+                  y1={isCardinal ? '3' : '7'}
                   x2="110"
-                  y2="16"
-                  stroke={i === 0 ? '#047857' : bezelPrimary}
-                  strokeWidth={isCardinal ? '3' : '1.5'}
+                  y2={isCardinal ? '14' : '12'}
+                  stroke={i === 0 ? '#10B981' : bezelPrimary}
+                  strokeWidth={isCardinal ? '2.2' : '1'}
+                  strokeOpacity={isCardinal ? 0.9 : 0.35}
                   transform={`rotate(${angle} 110 110)`}
                 />
               );
             })}
           </motion.svg>
 
-          {/* Counter-Rotating Inner Segmented Arc (counter-clockwise -360°) */}
-          <motion.svg
+          {/* Full 360° Circular SVG Progress Ring (0% -> 100%) */}
+          <svg
             viewBox="0 0 220 220"
-            className="absolute inset-3 w-[calc(100%-24px)] h-[calc(100%-24px)]"
-            animate={{ rotate: -360 }}
-            transition={{ duration: 7.5, repeat: Infinity, ease: 'linear' }}
-            style={{ willChange: 'transform' }}
+            className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
           >
             <circle
               cx="110"
               cy="110"
-              r="94"
+              r={ringRadius}
               fill="none"
-              stroke={borderStrong}
-              strokeWidth="2.5"
-              strokeDasharray="48 22 14 22"
+              stroke={bezelMuted}
+              strokeWidth="3"
             />
             <circle
               cx="110"
               cy="110"
-              r="94"
+              r={ringRadius}
               fill="none"
               stroke={bezelPrimary}
-              strokeWidth="2.5"
-              strokeDasharray="55 536"
+              strokeWidth="3.5"
               strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              style={{ transition: 'stroke-dashoffset 60ms linear' }}
             />
-          </motion.svg>
+          </svg>
 
-          {/* Fixed Cardinal N / E / S / W Markers */}
-          <div className="pointer-events-none absolute inset-0 font-mono text-[10px] font-bold tracking-widest">
-            <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-semantic-nominal">N</span>
-            <span className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 opacity-70">S</span>
-            <span className="absolute top-1/2 -right-3.5 -translate-y-1/2 opacity-70">E</span>
-            <span className="absolute top-1/2 -left-3.5 -translate-y-1/2 opacity-70">W</span>
+          {/* Center Emblem Container (w-36 h-36 sm:w-44 sm:h-44) with Three.js 3D Revolving Globe */}
+          <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-full flex items-center justify-center overflow-hidden shadow-[0_0_40px_rgba(16,185,129,0.12)]">
+            <RevolvingGlobe3D isLight={isLight} className="absolute inset-0" />
+            <motion.div
+              animate={{ rotate: [-10, 8, -5, 2, 0] }}
+              transition={{
+                duration: 1.35,
+                times: [0, 0.25, 0.5, 0.78, 1],
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              style={{ willChange: 'transform' }}
+              className="relative z-10 p-1.5 rounded-full bg-[var(--bg-canvas)]/65 backdrop-blur-xs"
+            >
+              <PrayanaLogo className="w-16 h-16 sm:w-20 sm:h-20" showRing />
+            </motion.div>
           </div>
 
-          {/* Large Centered Rocking PrayanaLogo (w-28 h-28 sm:w-32 sm:h-32) */}
-          <motion.div
-            animate={{ rotate: [-16, 14, -10, 6, -3, 0] }}
-            transition={{
-              duration: 1.35,
-              times: [0, 0.2, 0.4, 0.6, 0.82, 1],
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            style={{ willChange: 'transform' }}
-            className="relative z-10"
-          >
-            <PrayanaLogo className="w-28 h-28 sm:w-32 sm:h-32" showRing />
-          </motion.div>
+          {/* Subtle Cardinal N / E / S / W Markers */}
+          <div className="pointer-events-none absolute inset-0 font-mono text-[10px] font-bold tracking-widest">
+            <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-semantic-nominal">N</span>
+            <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 opacity-55">S</span>
+            <span className="absolute top-1/2 -right-4 -translate-y-1/2 opacity-55">E</span>
+            <span className="absolute top-1/2 -left-4 -translate-y-1/2 opacity-55">W</span>
+          </div>
         </div>
 
-        <div className="text-center space-y-2.5">
-          <div className="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.2em] tabular-nums">
-            {String(progress).padStart(3, '0')}%
+        <div className="text-center space-y-1.5">
+          <div className="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.16em] tabular-nums">
+            {progress}%
           </div>
-          <div className="font-mono text-xs tracking-[0.2em] uppercase opacity-80">
-            [ {statusText || 'INITIALIZING CORRIDOR ENGINE...'} ]
+          <div className="font-sans text-sm tracking-wide opacity-80">
+            {statusText || 'Loading your trips & maps...'}
           </div>
         </div>
       </div>
 
-      {/* Bottom Precision Telemetry Line */}
+      {/* Bottom Friendly Line */}
       <div
-        className="relative z-20 w-full flex items-center justify-between font-mono text-[11px] tracking-widest uppercase opacity-75 border-t pt-2.5"
+        className="relative z-20 w-full flex items-center justify-between text-xs opacity-70 border-t pt-2.5"
         style={{ borderColor: borderSubtle }}
       >
-        <span>LOC. 15°19&apos;N 76°27&apos;E</span>
-        <span>LOCAL CACHE &amp; CLOUD SYNC</span>
+        <span>Prayana Travel Companion</span>
+        <span>Syncing saved trips</span>
       </div>
     </div>
   );

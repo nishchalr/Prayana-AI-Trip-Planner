@@ -3,18 +3,32 @@ export type MobilityLevel = 'Full Mobility' | 'Assisted' | 'Wheelchair-Accessibl
 export type MedicalFlag = 
   | 'Asthma' 
   | 'Hypertension' 
+  | 'High Blood Pressure'
+  | 'Diabetes'
+  | 'Heart Condition'
+  | 'Knee / Joint Pain'
   | 'Arthritis' 
   | 'Motion Sickness' 
+  | 'Vertigo / Heights'
   | 'Altitude Sensitivity'
   | (string & {});
 
 export type DietaryTag = 
+  | 'Vegetarian'
   | 'Pure Vegetarian' 
   | 'Vegan' 
+  | 'Eggetarian'
+  | 'Jain'
   | 'Halal' 
   | 'Gluten-Free' 
+  | 'Lactose-Free'
   | 'Nut Allergy' 
   | 'Shellfish Allergy'
+  | 'Calorie-Deficit / Weight Loss'
+  | 'Low-Carb / Keto'
+  | 'High-Protein'
+  | 'Low-Sugar'
+  | 'Low-Sodium'
   | (string & {});
 
 export interface MedicalConditionItem {
@@ -126,6 +140,8 @@ export interface MonolithStop {
   isOutdoor: boolean;
   cost: number;
   isPinned?: boolean;
+  visitStatus?: 'UPCOMING' | 'VISITED' | 'SKIPPED';
+  visitedAt?: string;
   coords?: { lat: number; lng: number };
 }
 

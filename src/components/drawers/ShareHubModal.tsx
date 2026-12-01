@@ -159,7 +159,7 @@ export const ShareHubModal: React.FC = () => {
           className="print-dossier-root relative z-10 w-full max-w-4xl max-h-[88vh] prayana-glass border border-[rgba(242,240,235,0.18)] shadow-2xl flex flex-col overflow-hidden text-ink-primary font-mono text-[13px] print:max-h-none print:overflow-visible print:shadow-none print:border-0 transform-gpu"
         >
           {/* Header */}
-          <div className="p-5 border-b border-[rgba(242,240,235,0.12)] flex items-center justify-between bg-[#161616]">
+          <div className="p-5 border-b border-[var(--hairline)] flex items-center justify-between bg-[var(--bg-surface)]/45">
             <div className="flex items-center space-x-3.5">
               <PrayanaLogo className="w-10 h-10 ring-2 ring-[#F2F0EB]/30" showRing />
               <div>
@@ -396,7 +396,7 @@ export const ShareHubModal: React.FC = () => {
           </div>
 
           {/* Footer Controls */}
-          <div className="p-4 border-t border-[rgba(242,240,235,0.12)] bg-[#151515] flex items-center justify-between no-print">
+          <div className="p-4 border-t border-[var(--hairline)] bg-[var(--bg-surface)]/45 flex items-center justify-between no-print">
             <div className="text-[11px] text-ink-muted">
               PRAYANA TRIP DISPATCH ENGINE // ARCHIVAL DOSSIER GENERATION
             </div>

@@ -489,7 +489,7 @@ export const DiningStaysPage: React.FC = () => {
           <CompassLoader
             variant="overlay"
             theme={theme}
-            statusText={`REFRESHING OPENSTREETMAP VENUES AROUND ${activeDestination.name.toUpperCase()}...`}
+            statusText={`Finding restaurants & stays in ${activeDestination.name}...`}
           />
         )}
 
@@ -509,7 +509,7 @@ export const DiningStaysPage: React.FC = () => {
               <CompassLoader
                 variant="inline"
                 theme={theme}
-                statusText={`QUERYING OVERPASS AROUND ${activeDestination.name.toUpperCase()}...`}
+                statusText={`Loading dining & stays around ${activeDestination.name}...`}
               />
             ) : filteredDining.length === 0 ? (
               <div className={`p-8 text-center text-[12px] text-[var(--ink-muted)] border space-y-3 ${cardSurface}`}>
@@ -684,7 +684,7 @@ export const DiningStaysPage: React.FC = () => {
             ref={diningModalRef}
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-xl max-h-[86vh] overflow-y-auto border p-5 space-y-4 shadow-2xl transform-gpu prayana-glass ${cardSurface}`}
+            className="w-full max-w-xl max-h-[86vh] overflow-y-auto overscroll-contain border border-[var(--hairline-strong)] p-5 space-y-4 shadow-2xl transform-gpu prayana-glass text-[var(--ink-primary)]"
           >
               <div className="flex items-start justify-between border-b border-[var(--hairline)] pb-3">
                 <div>
@@ -705,7 +705,7 @@ export const DiningStaysPage: React.FC = () => {
                     type="time"
                     value={arrivalTime}
                     onChange={(e) => setArrivalTime(e.target.value)}
-                    className="w-full p-2 border border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
+                    className="w-full p-2 border border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/55 text-[var(--ink-primary)]"
                   />
                 </div>
                 <div>
@@ -718,7 +718,7 @@ export const DiningStaysPage: React.FC = () => {
                     max={12}
                     value={partySize}
                     onChange={(e) => setPartySize(Math.max(1, Number(e.target.value)))}
-                    className="w-full p-2 border border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
+                    className="w-full p-2 border border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/55 text-[var(--ink-primary)]"
                   />
                 </div>
               </div>
@@ -737,7 +737,7 @@ export const DiningStaysPage: React.FC = () => {
                         className={`p-2.5 border text-left text-[11px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                           active
                             ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)] border-[var(--ink-primary)] font-bold'
-                            : 'border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]'
+                            : 'border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/45 text-[var(--ink-primary)]'
                         }`}
                       >
                         <div>{tbl.label}</div>
@@ -828,7 +828,7 @@ export const DiningStaysPage: React.FC = () => {
             ref={stayModalRef}
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-xl max-h-[86vh] overflow-y-auto border p-5 space-y-4 shadow-2xl transform-gpu prayana-glass ${cardSurface}`}
+            className="w-full max-w-xl max-h-[86vh] overflow-y-auto overscroll-contain border border-[var(--hairline-strong)] p-5 space-y-4 shadow-2xl transform-gpu prayana-glass text-[var(--ink-primary)]"
           >
               <div className="flex items-start justify-between border-b border-[var(--hairline)] pb-3">
                 <div>
@@ -870,7 +870,7 @@ export const DiningStaysPage: React.FC = () => {
                     type="time"
                     value={stayArrivalTime}
                     onChange={(e) => setStayArrivalTime(e.target.value)}
-                    className="w-full p-2 border border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] text-[11px]"
+                    className="w-full p-2 border border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/55 text-[var(--ink-primary)] text-[11px]"
                   />
                 </div>
               </div>
@@ -896,8 +896,8 @@ export const DiningStaysPage: React.FC = () => {
                           active
                             ? 'bg-[var(--ink-primary)] text-[var(--bg-canvas)] border-[var(--ink-primary)] font-bold'
                             : rm.groundFloor && needsGroundFloor
-                            ? 'border-l-[3px] border-l-emerald-500 border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]'
-                            : 'border-[var(--hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]'
+                            ? 'border-l-[3px] border-l-emerald-500 border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/45 text-[var(--ink-primary)]'
+                            : 'border-[var(--hairline-strong)] bg-[var(--bg-canvas)]/45 text-[var(--ink-primary)]'
                         }`}
                       >
                         <div className="flex justify-between">

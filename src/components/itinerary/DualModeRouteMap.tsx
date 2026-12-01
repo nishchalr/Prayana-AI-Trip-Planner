@@ -18,7 +18,10 @@ import {
   Clock, 
   Activity,
   Compass,
-  AlertTriangle 
+  AlertTriangle,
+  Navigation,
+  CheckCircle2,
+  SkipForward
 } from 'lucide-react';
 
 const DEST_COORDS: Record<string, { lat: string; lng: string; gridX: string[]; gridY: string[] }> = {
@@ -77,6 +80,7 @@ export const DualModeRouteMap: React.FC = () => {
     setActiveMapMode, 
     reorderRouteStops, 
     updateRouteStop, 
+    setStopVisitStatus,
     removeRouteStop,
     activeStopId,
     setActiveStopId,
@@ -540,7 +544,8 @@ export const DualModeRouteMap: React.FC = () => {
                     fontFamily="Instrument Serif"
                     className="transition-colors"
                   >
-                    {stop.title.length > 20 ? `${stop.title.slice(0, 18)}...` : stop.title}
+                    {stop.title.length > 18 ? `${stop.title.slice(0, 16)}…` : stop.title}
+                    {stop.visitStatus === 'VISITED' ? ' ✓' : stop.visitStatus === 'SKIPPED' ? ' (SKIP)' : ''}
                   </text>
 
                   {/* Terrain Delta Tag Above */}
@@ -611,6 +616,97 @@ export const DualModeRouteMap: React.FC = () => {
               );
             })}
           </svg>
+
+          {/* Readable Step-by-Step Route Diagram Leg Summary (Desktop & Mobile Zero-Clipping) */}
+          <div className="mt-2 pt-2.5 border-t border-[var(--hairline)] space-y-1.5 font-mono">
+            <div className="flex items-center justify-between text-[10px] text-ink-muted uppercase tracking-widest px-1">
+              <span>DAY {String(activeDay).padStart(2, '0')} LEG BREAKDOWN</span>
+              <span>
+                {routeStops.filter(s => s.visitStatus === 'VISITED').length}/{routeStops.length} VISITED
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {routeStops.map((stop, idx) => {
+                const isSelected = activeStopId === stop.id;
+                const isVisited = stop.visitStatus === 'VISITED';
+                const isSkipped = stop.visitStatus === 'SKIPPED';
+                const transitMin = idx === 0 ? 0 : Math.max(6, Math.round(stop.distanceKm * 5));
+                const navHref = `https://www.google.com/maps/dir/?api=1&destination=${stop.coords?.lat ?? 15.335},${stop.coords?.lng ?? 76.46}`;
+                return (
+                  <div
+                    key={`leg-${stop.id}`}
+                    onClick={() => setActiveStopId(isSelected ? null : stop.id)}
+                    className={`p-2.5 border text-[11px] cursor-pointer transition-colors space-y-1.5 min-w-0 ${
+                      isVisited
+                        ? 'border-semantic-nominal/50 bg-semantic-nominal/10'
+                        : isSkipped
+                        ? 'border-[var(--hairline)] opacity-55'
+                        : isSelected
+                        ? 'border-ink-primary bg-[var(--bg-elevated)]'
+                        : 'border-[var(--hairline)] bg-[var(--bg-surface)] hover:border-ink-secondary'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <div className={`font-serif text-sm text-ink-primary truncate ${isSkipped ? 'line-through' : ''}`}>
+                          0{stop.index} · {stop.title}
+                        </div>
+                        <div className="text-[10px] text-ink-secondary truncate">
+                          {stop.optimalTime} ({stop.dwellMinutes}m)
+                          {idx > 0 ? ` · ${stop.distanceKm} km (${transitMin}m transit)` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className="shrink-0 px-1.5 py-0.5 text-[9px] font-bold border"
+                        style={{
+                          color: isVisited ? '#10B981' : getStrainColor(stop.effortRating),
+                          borderColor: isVisited ? '#10B981' : getStrainColor(stop.effortRating),
+                        }}
+                      >
+                        {isVisited ? 'VISITED ✓' : isSkipped ? 'SKIPPED' : stop.effortRating}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <a
+                        href={navHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2 py-0.5 border border-[var(--hairline-strong)] bg-[var(--bg-canvas)] text-ink-primary hover:bg-ink-primary hover:text-canvas text-[10px] font-bold flex items-center gap-1"
+                      >
+                        <Navigation className="w-2.5 h-2.5" />
+                        <span>Navigate</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setStopVisitStatus(stop.id, isVisited ? 'UPCOMING' : 'VISITED')}
+                        className={`px-2 py-0.5 border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
+                          isVisited
+                            ? 'border-semantic-nominal bg-semantic-nominal/20 text-semantic-nominal'
+                            : 'border-[var(--hairline-strong)] text-ink-secondary hover:text-semantic-nominal'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-2.5 h-2.5" />
+                        <span>{isVisited ? 'Visited ✓' : 'Visited'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStopVisitStatus(stop.id, isSkipped ? 'UPCOMING' : 'SKIPPED')}
+                        className={`px-2 py-0.5 border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
+                          isSkipped
+                            ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                            : 'border-[var(--hairline-strong)] text-ink-secondary hover:text-amber-300'
+                        }`}
+                      >
+                        <SkipForward className="w-2.5 h-2.5" />
+                        <span>{isSkipped ? 'Unskip' : 'Skip'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
@@ -776,8 +872,48 @@ export const DualModeRouteMap: React.FC = () => {
               )}
             </div>
 
-            {/* Quick Node Controls: Earlier, Later, Pin, Remove */}
-            <div className="flex items-center space-x-2 shrink-0">
+            {/* Quick Node Controls: Navigate, Visited, Skip, Earlier, Later, Pin, Remove */}
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${selectedStop.coords?.lat ?? 15.335},${selectedStop.coords?.lng ?? 76.46}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-2.5 py-1 border border-[var(--hairline-strong)] bg-[var(--bg-canvas)] text-ink-primary hover:bg-ink-primary hover:text-canvas text-[11px] font-bold flex items-center gap-1"
+              >
+                <Navigation className="w-3 h-3" />
+                <span>Navigate</span>
+              </a>
+
+              <PopButton
+                size="sm"
+                variant={selectedStop.visitStatus === 'VISITED' ? 'primary' : 'outline'}
+                onClick={() =>
+                  setStopVisitStatus(
+                    selectedStop.id,
+                    selectedStop.visitStatus === 'VISITED' ? 'UPCOMING' : 'VISITED'
+                  )
+                }
+                className="flex items-center gap-1"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{selectedStop.visitStatus === 'VISITED' ? 'VISITED ✓' : 'VISITED'}</span>
+              </PopButton>
+
+              <PopButton
+                size="sm"
+                variant={selectedStop.visitStatus === 'SKIPPED' ? 'primary' : 'outline'}
+                onClick={() =>
+                  setStopVisitStatus(
+                    selectedStop.id,
+                    selectedStop.visitStatus === 'SKIPPED' ? 'UPCOMING' : 'SKIPPED'
+                  )
+                }
+                className="flex items-center gap-1"
+              >
+                <SkipForward className="w-3 h-3" />
+                <span>{selectedStop.visitStatus === 'SKIPPED' ? 'UNSKIP' : 'SKIP'}</span>
+              </PopButton>
+
               <PopButton
                 size="sm"
                 variant="outline"

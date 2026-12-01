@@ -13,6 +13,7 @@ import {
   ArrowDown, 
   Navigation,
   CheckCircle2,
+  SkipForward,
   AlertTriangle 
 } from 'lucide-react';
 
@@ -40,6 +41,7 @@ interface TimelineStopItemProps {
   onMove: (from: number, to: number) => void;
   onMoveToDay: (id: string, targetDay: number) => void;
   onTogglePin: (id: string, pinned: boolean) => void;
+  onSetVisitStatus: (id: string, status: 'UPCOMING' | 'VISITED' | 'SKIPPED') => void;
   onRemove: (id: string) => void;
 }
 
@@ -56,10 +58,16 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
   onMove,
   onMoveToDay,
   onTogglePin,
+  onSetVisitStatus,
   onRemove,
 }) => {
   const dragControls = useDragControls();
   const strainColor = getStrainColor(stop.effortRating);
+  const isVisited = stop.visitStatus === 'VISITED';
+  const isSkipped = stop.visitStatus === 'SKIPPED';
+  const navLat = stop.coords?.lat ?? 15.335;
+  const navLng = stop.coords?.lng ?? 76.46;
+  const navHref = `https://www.google.com/maps/dir/?api=1&destination=${navLat},${navLng}`;
 
   return (
     <Reorder.Item
@@ -70,18 +78,22 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
       onMouseEnter={() => onHover(stop.id)}
       onMouseLeave={() => onHover(null)}
       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-      className={`metallic-sheen relative pl-4 pr-3 py-3 bg-[#151515] border transition-colors overflow-hidden ${
-        isSelected
+      className={`metallic-sheen relative pl-4 pr-3 py-3 border transition-colors overflow-hidden ${
+        isVisited
+          ? 'bg-[#121D17] border-semantic-nominal/50'
+          : isSkipped
+          ? 'bg-[#141414]/70 border-[rgba(242,240,235,0.08)] opacity-60'
+          : isSelected
           ? 'border-ink-primary bg-[#1C1C1C] shadow-lg ring-1 ring-[#F2F0EB]/20'
           : isHovered
           ? 'border-ink-primary bg-[#1A1A1A] translate-x-1 shadow-md'
-          : 'border-[rgba(242,240,235,0.1)] hover:border-ink-secondary'
+          : 'bg-[#151515] border-[rgba(242,240,235,0.1)] hover:border-ink-secondary'
       }`}
     >
-      {/* Left Vertical Effort Strain Indicator Bar */}
+      {/* Left Vertical Effort Strain / Visit Indicator Bar */}
       <div
         className="absolute left-0 top-0 bottom-0 w-1.5 transition-colors"
-        style={{ backgroundColor: strainColor }}
+        style={{ backgroundColor: isVisited ? '#10B981' : isSkipped ? '#6B7280' : strainColor }}
         title={`Effort Strain: ${stop.effortRating}`}
       />
 
@@ -101,15 +113,29 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
           </span>
         </div>
 
-        {/* Center: Title & Terrain Specs (touching here scrolls normally) */}
+        {/* Center: Title & Terrain Specs */}
         <div
           className="flex-1 cursor-pointer min-w-0"
           onClick={() => onSelect(isSelected ? null : stop.id)}
         >
           <div className="flex items-center flex-wrap gap-1.5">
-            <h4 className="font-serif text-base text-ink-primary leading-tight">
+            <h4
+              className={`font-serif text-base text-ink-primary leading-tight ${
+                isSkipped ? 'line-through opacity-75' : ''
+              }`}
+            >
               {stop.title}
             </h4>
+            {isVisited && (
+              <span className="text-[10px] px-1.5 py-0.5 bg-semantic-nominal/20 border border-semantic-nominal text-semantic-nominal font-bold">
+                VISITED ✓
+              </span>
+            )}
+            {isSkipped && (
+              <span className="text-[10px] px-1.5 py-0.5 bg-[#222222] border border-[rgba(242,240,235,0.2)] text-ink-muted font-bold">
+                SKIPPED
+              </span>
+            )}
             {stop.isPinned && (
               <span className="text-[11px] px-1 bg-[#252525] border border-[rgba(242,240,235,0.2)] text-ink-primary font-bold">
                 PINNED
@@ -138,6 +164,48 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
                 {stop.effortRating}
               </span>
             </div>
+          </div>
+
+          {/* Navigate / Visited / Skip Controls on every stop */}
+          <div
+            className="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-[rgba(242,240,235,0.06)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <a
+              href={navHref}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2 py-1 border border-[rgba(242,240,235,0.2)] bg-[#1A1A1A] text-ink-primary hover:bg-ink-primary hover:text-canvas text-[10px] font-bold flex items-center gap-1 transition-colors"
+            >
+              <Navigation className="w-3 h-3" />
+              <span>Navigate</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => onSetVisitStatus(stop.id, isVisited ? 'UPCOMING' : 'VISITED')}
+              className={`px-2 py-1 border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                isVisited
+                  ? 'border-semantic-nominal bg-semantic-nominal/25 text-semantic-nominal'
+                  : 'border-[rgba(242,240,235,0.2)] bg-[#1A1A1A] text-ink-secondary hover:border-semantic-nominal hover:text-semantic-nominal'
+              }`}
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              <span>{isVisited ? 'Visited ✓' : 'Visited'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSetVisitStatus(stop.id, isSkipped ? 'UPCOMING' : 'SKIPPED')}
+              className={`px-2 py-1 border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                isSkipped
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                  : 'border-[rgba(242,240,235,0.2)] bg-[#1A1A1A] text-ink-secondary hover:border-amber-400 hover:text-amber-300'
+              }`}
+            >
+              <SkipForward className="w-3 h-3" />
+              <span>{isSkipped ? 'Unskip' : 'Skip'}</span>
+            </button>
           </div>
         </div>
 
@@ -214,6 +282,7 @@ export const DraggableTimeline: React.FC = () => {
     reorderDayRouteStops,
     moveStopToDay,
     updateRouteStop, 
+    setStopVisitStatus,
     removeRouteStop,
     activeStopId,
     setActiveStopId,
@@ -254,7 +323,7 @@ export const DraggableTimeline: React.FC = () => {
         <CompassLoader
           variant="overlay"
           theme={theme}
-          statusText="SOLVING CP-SAT ROUTE TOPOLOGY..."
+          statusText="Optimizing your daily route..."
         />
       )}
       {/* Timeline Column Header */}
@@ -315,6 +384,7 @@ export const DraggableTimeline: React.FC = () => {
                   onMove={reorderRouteStops}
                   onMoveToDay={moveStopToDay}
                   onTogglePin={(id, pinned) => updateRouteStop(id, { isPinned: pinned })}
+                  onSetVisitStatus={setStopVisitStatus}
                   onRemove={removeRouteStop}
                 />
 

@@ -51,20 +51,30 @@ const MOBILITY_OPTIONS: MobilityLevel[] = [
 ];
 
 const MEDICAL_FLAG_OPTIONS: MedicalFlag[] = [
+  'Diabetes',
+  'High Blood Pressure',
   'Asthma',
-  'Hypertension',
-  'Arthritis',
+  'Heart Condition',
+  'Knee / Joint Pain',
   'Motion Sickness',
-  'Altitude Sensitivity',
+  'Vertigo / Heights',
 ];
 
 const DIETARY_ALLERGY_OPTIONS: DietaryTag[] = [
-  'Pure Vegetarian',
+  'Vegetarian',
   'Vegan',
+  'Eggetarian',
+  'Jain',
   'Halal',
   'Gluten-Free',
+  'Lactose-Free',
   'Nut Allergy',
   'Shellfish Allergy',
+  'Calorie-Deficit / Weight Loss',
+  'Low-Carb / Keto',
+  'High-Protein',
+  'Low-Sugar',
+  'Low-Sodium',
 ];
 
 const LANDSCAPE_OPTIONS = [
@@ -739,19 +749,19 @@ export const TravelerIntakeModal: React.FC = () => {
             <div className="min-w-0">
               <div className="text-[11px] text-ink-secondary tracking-widest uppercase">
                 {isSelfProfileFlow && !editingTravelerId
-                  ? 'PRIMARY SELF-PROFILE // PERMANENT ACCOUNT IDENTITY'
+                  ? 'YOUR TRAVEL PROFILE'
                   : editingTarget?.isPrimarySelf
-                  ? 'PRIMARY SELF-PROFILE // PERMANENT IDENTITY'
-                  : 'ADD TRAVELER // COHORT & FRIEND CONNECTION'}
+                  ? 'YOUR TRAVEL PROFILE'
+                  : 'TRAVEL COMPANION'}
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl text-ink-primary tracking-tight mt-0.5 truncate">
                 {editingTravelerId
                   ? `Edit ${name || 'Traveler'}`
                   : isSelfProfileFlow
-                  ? `Welcome, ${name || currentUser?.displayName || 'Traveler'} — Complete Self-Profile`
+                  ? `Welcome, ${name || currentUser?.displayName || 'Traveler'} — Set Up Your Profile`
                   : intakeMode === 'CONNECT'
-                  ? 'Connect by @username'
-                  : 'New Traveler Intake'}
+                  ? 'Add Friend by @username'
+                  : 'Add Co-Traveller'}
               </h2>
             </div>
 
@@ -763,7 +773,7 @@ export const TravelerIntakeModal: React.FC = () => {
                 title="Sign out to switch account"
               >
                 <LogOut className="w-3 h-3" />
-                <span>[ SIGN OUT ]</span>
+                <span>Sign Out</span>
               </button>
             ) : (
               <button
@@ -794,7 +804,7 @@ export const TravelerIntakeModal: React.FC = () => {
                 }`}
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>[ NEW MANUAL PROFILE ]</span>
+                <span>Add Manually</span>
               </button>
               <button
                 type="button"
@@ -806,7 +816,7 @@ export const TravelerIntakeModal: React.FC = () => {
                 }`}
               >
                 <AtSign className="w-3.5 h-3.5" />
-                <span>[ CONNECT BY @USERNAME ]</span>
+                <span>Invite by @username</span>
               </button>
             </div>
           )}
@@ -899,16 +909,16 @@ export const TravelerIntakeModal: React.FC = () => {
           {/* Stepper Progress Bar */}
           <div className="grid grid-cols-4 border-b border-[rgba(242,240,235,0.08)] bg-[#141414] text-[11px] text-center">
             <div className={`py-2 border-r border-[rgba(242,240,235,0.08)] ${step >= 1 ? 'text-ink-primary font-bold bg-[#1C1C1C]' : 'text-ink-muted'}`}>
-              01 // BIOMETRICS
+              01 // BASICS &amp; HEALTH
             </div>
             <div className={`py-2 border-r border-[rgba(242,240,235,0.08)] ${step >= 2 ? 'text-ink-primary font-bold bg-[#1C1C1C]' : 'text-ink-muted'}`}>
-              02 // DIETARY
+              02 // DIET &amp; FITNESS
             </div>
             <div className={`py-2 border-r border-[rgba(242,240,235,0.08)] ${step >= 3 ? 'text-ink-primary font-bold bg-[#1C1C1C]' : 'text-ink-muted'}`}>
-              03 // VIBE & PACING
+              03 // TRAVEL STYLE
             </div>
             <div className={`py-2 ${step >= 4 ? 'text-ink-primary font-bold bg-[#1C1C1C]' : 'text-ink-muted'}`}>
-              04 // WEARABLE
+              04 // SAFETY &amp; WATCH
             </div>
           </div>
 
@@ -919,13 +929,13 @@ export const TravelerIntakeModal: React.FC = () => {
             </div>
           )}
 
-          {/* Step 1: Biometrics, Identity (@username + DOB), Mobility & Medical Flags */}
+          {/* Step 1: Basics, Walking Comfort & Health Conditions */}
           {step === 1 && (
             <div data-lenis-prevent className="p-6 space-y-5 overflow-y-auto overscroll-contain max-h-[60vh]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] text-ink-muted uppercase tracking-widest mb-1.5">
-                    FULL LEGAL NAME *
+                    FULL NAME *
                   </label>
                   <input
                     type="text"
@@ -1024,18 +1034,18 @@ export const TravelerIntakeModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Mobility Radio Chips */}
+              {/* Walking & Accessibility */}
               <div>
                 <label className="block text-[11px] text-ink-muted uppercase tracking-widest mb-2">
-                  MOBILITY CLASSIFICATION (AFFECTS MAX SLOPE θ THRESHOLD)
+                  WALKING COMFORT &amp; ACCESSIBILITY
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {MOBILITY_OPTIONS.map(opt => (
                     <button
                       key={opt}
                       type="button"
                       onClick={() => setMobility(opt)}
-                      className={`p-2.5 text-center border transition-colors duration-150 ${
+                      className={`p-2.5 text-center border transition-colors duration-150 cursor-pointer ${
                         mobility === opt
                           ? 'border-ink-primary bg-[#222222] text-ink-primary font-bold'
                           : 'border-[rgba(242,240,235,0.1)] bg-[#161616] text-ink-secondary hover:border-ink-secondary'
@@ -1043,19 +1053,19 @@ export const TravelerIntakeModal: React.FC = () => {
                     >
                       <div className="text-[12px]">{opt}</div>
                       <div className="text-[11px] text-ink-muted mt-0.5">
-                        {opt === 'Full Mobility' && 'Max Slope 8.0°'}
-                        {opt === 'Assisted' && 'Max Slope 3.0°'}
-                        {opt === 'Wheelchair-Accessible' && 'Zero Stairs / Ramps'}
+                        {opt === 'Full Mobility' && 'Stairs & hills OK'}
+                        {opt === 'Assisted' && 'Gentle paths & rests'}
+                        {opt === 'Wheelchair-Accessible' && 'Step-free access'}
                       </div>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* High-Risk Medical Flags + 100+ Searchable Database */}
+              {/* Health Conditions & Quick-Selects */}
               <div className="space-y-3">
                 <label className="block text-[11px] text-ink-muted uppercase tracking-widest">
-                  MEDICAL CONDITIONS & MOBILITY FLAGS (100+ SEARCHABLE + AI CLASSIFIER)
+                  HEALTH CONDITIONS &amp; SENSITIVITIES (OPTIONAL)
                 </label>
 
                 {/* Live Search Input */}
@@ -1066,7 +1076,7 @@ export const TravelerIntakeModal: React.FC = () => {
                       type="text"
                       value={medQuery}
                       onChange={(e) => setMedQuery(e.target.value)}
-                      placeholder="Search 100+ medical conditions (e.g. Diabetes, Vertigo, COPD) or type custom..."
+                      placeholder="Search any condition (e.g. Diabetes, Vertigo, COPD) or type your own..."
                       className="w-full bg-transparent p-2 text-ink-primary font-sans text-[13px] focus:outline-none"
                     />
                     {isSearchingMed && (
@@ -1086,7 +1096,7 @@ export const TravelerIntakeModal: React.FC = () => {
                           <div className="min-w-0">
                             <div className="text-[13px] text-ink-primary font-semibold truncate">{item.name}</div>
                             <div className="text-[11px] text-ink-muted truncate">
-                              {item.subcategory} · c_card:{item.c_card} c_resp:{item.c_resp} c_mob:{item.c_mob} · {item.route_advisory}
+                              {item.subcategory ? `${item.subcategory} · ` : ''}{item.route_advisory}
                             </div>
                           </div>
                           <span className="px-2 py-0.5 bg-[#222222] border border-[rgba(242,240,235,0.16)] text-[11px] text-ink-primary shrink-0">
@@ -1104,8 +1114,8 @@ export const TravelerIntakeModal: React.FC = () => {
                           <Plus className="w-3 h-3" />
                           <span>
                             {isClassifyingMed
-                              ? `CLASSIFYING "${medQuery.trim()}" VIA GEMINI AI...`
-                              : `[ + ADD CUSTOM CONDITION: "${medQuery.trim()}" (AI RISK MAPPING) ]`}
+                              ? `Adding "${medQuery.trim()}"...`
+                              : `Add "${medQuery.trim()}" to health notes`}
                           </span>
                         </span>
                       </button>
@@ -1113,7 +1123,7 @@ export const TravelerIntakeModal: React.FC = () => {
                   )}
                 </div>
 
-                {/* Quick-Pick Top 5 Common Flags */}
+                {/* Quick-Pick Everyday Health Conditions */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {MEDICAL_FLAG_OPTIONS.map(flag => {
                     const isChecked = medicalFlags.includes(flag);
@@ -1169,12 +1179,12 @@ export const TravelerIntakeModal: React.FC = () => {
             </div>
           )}
 
-          {/* Step 2: Dietary & Allergies (Searchable + OCR Sync) */}
+          {/* Step 2: Dietary Preferences, Allergies & Fitness Goals */}
           {step === 2 && (
             <div data-lenis-prevent className="p-6 space-y-5 overflow-y-auto overscroll-contain max-h-[60vh]">
               <div className="space-y-3">
                 <label className="block text-[11px] text-ink-muted uppercase tracking-widest">
-                  DIETARY CONSTRAINTS & GLOBAL ALLERGIES (SYNCS TO TESSERACT OCR)
+                  DIETARY PREFERENCES, ALLERGIES &amp; FITNESS GOALS
                 </label>
 
                 <div className="relative">
@@ -1184,7 +1194,7 @@ export const TravelerIntakeModal: React.FC = () => {
                       type="text"
                       value={dietQuery}
                       onChange={(e) => setDietQuery(e.target.value)}
-                      placeholder="Search global allergies & diets (Celiac, Sesame, Alpha-gal, Jain) or type custom..."
+                      placeholder="Search any allergy, diet or fitness goal (e.g. Sesame, Dairy-Free, Paleo)..."
                       className="w-full bg-transparent p-2 text-ink-primary font-sans text-[13px] focus:outline-none"
                     />
                     {isSearchingDiet && (
@@ -1204,7 +1214,7 @@ export const TravelerIntakeModal: React.FC = () => {
                           <div className="min-w-0">
                             <div className="text-[13px] text-ink-primary font-semibold truncate">{item.name}</div>
                             <div className="text-[11px] text-ink-muted truncate">
-                              {item.subcategory} · OCR keywords: {(item.dietary_keywords || []).slice(0, 5).join(', ')}
+                              {item.subcategory ? `${item.subcategory} · ` : ''}{(item.dietary_keywords || []).slice(0, 5).join(', ')}
                             </div>
                           </div>
                           <span className="px-2 py-0.5 bg-[#222222] border border-[rgba(242,240,235,0.16)] text-[11px] text-ink-primary shrink-0">
@@ -1222,8 +1232,8 @@ export const TravelerIntakeModal: React.FC = () => {
                           <Plus className="w-3 h-3" />
                           <span>
                             {isClassifyingDiet
-                              ? `CLASSIFYING "${dietQuery.trim()}" FOR OCR...`
-                              : `[ + ADD CUSTOM ALLERGEN / DIET: "${dietQuery.trim()}" ]`}
+                              ? `Adding "${dietQuery.trim()}"...`
+                              : `Add "${dietQuery.trim()}"`}
                           </span>
                         </span>
                       </button>
@@ -1234,22 +1244,30 @@ export const TravelerIntakeModal: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {DIETARY_ALLERGY_OPTIONS.map(tag => {
                     const isSelected = dietaryTags.includes(tag);
-                    const isAllergy = tag.includes('Allergy') || tag === 'Gluten-Free';
+                    const isAllergy = tag.includes('Allergy') || tag === 'Gluten-Free' || tag === 'Lactose-Free';
+                    const isFitness =
+                      tag.includes('Weight Loss') ||
+                      tag.includes('Keto') ||
+                      tag.includes('Protein') ||
+                      tag.includes('Sugar') ||
+                      tag.includes('Sodium');
                     return (
                       <button
                         key={tag}
                         type="button"
                         onClick={() => toggleDietaryTag(tag)}
-                        className={`p-2.5 border text-left transition-colors flex items-center justify-between ${
+                        className={`p-2.5 border text-left transition-colors flex items-center justify-between gap-1.5 cursor-pointer ${
                           isSelected
                             ? isAllergy
                               ? 'border-semantic-hazard bg-[#261515] text-semantic-hazard font-bold'
+                              : isFitness
+                              ? 'border-semantic-nominal bg-semantic-nominal/15 text-semantic-nominal font-bold'
                               : 'border-ink-primary bg-[#202020] text-ink-primary font-bold'
                             : 'border-[rgba(242,240,235,0.1)] bg-[#161616] text-ink-secondary hover:border-ink-secondary'
                         }`}
                       >
-                        <span className="text-[12px]">{tag}</span>
-                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        <span className="text-[12px] leading-tight">{tag}</span>
+                        {isSelected && <Check className="w-3 h-3 stroke-[3] shrink-0" />}
                       </button>
                     );
                   })}
@@ -1275,12 +1293,12 @@ export const TravelerIntakeModal: React.FC = () => {
                 )}
               </div>
 
-              {/* Restrained Amber/Crimson Advisory Notice */}
+              {/* Friendly Allergen Notice */}
               {hasAllergiesSelected && (
                 <div className="p-3 bg-[#241616] border border-semantic-hazard/50 text-semantic-hazard text-[11px] flex items-start space-x-2.5">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold">RESTRAINED ALLERGEN PROTOCOL ACTIVE:</span> Selected allergens will strictly constrain group restaurant recommendations. Prayana’s offline OCR menu scanner will highlight cross-contact risks using fuzzy keyword matching (ϵ = 0.20).
+                    <span className="font-bold">ALLERGY &amp; DIETARY FILTER ACTIVE:</span> Restaurant suggestions and menu scans will highlight matching ingredients automatically for your group.
                   </div>
                 </div>
               )}
@@ -1430,30 +1448,30 @@ export const TravelerIntakeModal: React.FC = () => {
                   <div className="flex items-center space-x-2">
                     <Watch className="w-4 h-4 text-ink-primary" />
                     <span className="font-semibold text-ink-primary">
-                      WEB BLUETOOTH FITBAND / HEART RATE TELEMETRY
+                      SMARTWATCH / HEART RATE SENSOR (OPTIONAL)
                     </span>
                   </div>
                   {wearableStatus === 'BLE_CONNECTED' ? (
                     <span className="px-2 py-0.5 bg-semantic-nominal/20 border border-semantic-nominal text-semantic-nominal text-[11px] font-bold flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3" /> BLE CONNECTED
+                      <ShieldCheck className="w-3 h-3" /> CONNECTED
                     </span>
                   ) : wearableStatus === 'BLE_LOCKED' ? (
                     <span className="px-2 py-0.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 text-[11px] font-bold">
-                      [ CONNECTED: {bleDeviceName} · PROPRIETARY HR LOCKED ]
+                      CONNECTED ({bleDeviceName})
                     </span>
                   ) : wearableStatus === 'SIMULATED' ? (
                     <span className="px-2 py-0.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 text-[11px] font-bold">
-                      MANUAL / DEMO SIMULATOR
+                      DEMO HEART RATE MODE
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 bg-[#252525] border border-[rgba(242,240,235,0.2)] text-ink-muted text-[11px]">
-                      [ NO FITBAND CONNECTED ]
+                      NOT PAIRED
                     </span>
                   )}
                 </div>
 
                 <p className="text-[12px] text-ink-secondary mb-3 leading-relaxed">
-                  Connect a real BLE Heart Rate monitor (GATT 0x180D) via browser Web Bluetooth, or leave unpaired / opt into Manual Demo Simulator when no sensor is available.
+                  Pair a Bluetooth heart-rate band or smartwatch for live pacing suggestions, or leave unpaired and continue normally.
                 </p>
 
                 {bleDiag?.reason && (
@@ -1557,7 +1575,7 @@ export const TravelerIntakeModal: React.FC = () => {
                   className="mono-hud-btn px-5 py-1.5 bg-ink-primary text-canvas font-bold hover:bg-white flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{isSubmitting ? 'SAVING TO CLOUD...' : 'COMMIT TRAVELER PROFILE [+]'}</span>
+                  <span>{isSubmitting ? 'Saving profile...' : 'Save Profile'}</span>
                 </button>
               )}
             </div>
