@@ -39,6 +39,7 @@ import {
 import { 
   persistProfiles, 
   persistTrip, 
+  clearPersistedItinerary,
   persistExpenses,
   persistWishlist, 
   fetchWishlist,
@@ -421,6 +422,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [hasPlannedTrip, setHasPlannedTrip] = useState<boolean>(false);
 
   const skipNextStopResetRef = useRef<boolean>(false);
+  const explicitlyClearedItineraryRef = useRef<boolean>(false);
   const hydratedUidRef = useRef<string | null>(null);
   const [isPrimaryOnboarding, setIsPrimaryOnboarding] = useState<boolean>(false);
   const [onboardingPrefill, setOnboardingPrefill] = useState<{
@@ -529,8 +531,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const dest = destinations.find(d => d.id === destId) ?? INITIAL_DESTINATIONS[0];
             setRouteStops(dest.stops);
           }
-          setActiveTrip(demoCache.activeTrip || INITIAL_ACTIVE_TRIP);
-          setHasPlannedTrip(Boolean(demoCache.activeTrip));
+          const hasActive = Boolean(demoCache.activeTrip && demoCache.hasPlannedTrip !== false);
+          setActiveTrip(hasActive ? demoCache.activeTrip : INITIAL_ACTIVE_TRIP);
+          setHasPlannedTrip(hasActive);
           setRebalanceApplied(Boolean(demoCache.rebalanceApplied));
         }
 
@@ -583,8 +586,9 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const targetDest = destinations.find(d => d.id === nextDestId) ?? INITIAL_DESTINATIONS[0];
             setRouteStops(targetDest.stops);
           }
-          setActiveTrip(snapshot.trip?.activeTrip || INITIAL_ACTIVE_TRIP);
-          setHasPlannedTrip(Boolean(snapshot.trip?.activeTrip));
+          const hasActive = Boolean(snapshot.trip?.activeTrip && snapshot.trip?.hasPlannedTrip !== false);
+          setActiveTrip(hasActive && snapshot.trip?.activeTrip ? snapshot.trip.activeTrip : INITIAL_ACTIVE_TRIP);
+          setHasPlannedTrip(hasActive);
           setRebalanceApplied(Boolean(snapshot.trip?.rebalanceApplied));
         }
 
@@ -1141,7 +1145,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
     const unsubShared = subscribeToSharedTrips(activeUid, (trips) => {
       setSharedTrips(trips);
-      if (trips.length > 0 && !hasPlannedTrip) {
+      if (trips.length > 0 && !hasPlannedTrip && !explicitlyClearedItineraryRef.current) {
         const primary = trips[0];
         setActiveDestinationId(primary.activeDestinationId);
         setActiveTrip(primary.activeTrip);
@@ -1398,6 +1402,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const applyWizardRouteStops = (stops: MonolithStop[]) => {
+    explicitlyClearedItineraryRef.current = false;
     skipNextStopResetRef.current = true;
     setRouteStops(stops);
     setActiveStopId(null);
@@ -1448,6 +1453,7 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const acceptTripInvite = async (invite: TripInvite, participantTravelers: TravelerProfile[]) => {
+    explicitlyClearedItineraryRef.current = false;
     await respondToTripInvite({
       invite,
       decision: 'ACCEPTED',
@@ -1466,17 +1472,17 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const clearEntireItinerary = () => {
+    explicitlyClearedItineraryRef.current = true;
     setHasPlannedTrip(false);
     setRouteStops(activeDestination.stops);
     setActiveTrip(INITIAL_ACTIVE_TRIP);
     setExpenses([]);
+    setDiningReservations({});
+    setStayReservations({});
+    setRebalanceApplied(false);
+    setIsStormDisrupted(false);
     setActiveStopId(null);
-    persistTrip(INITIAL_ACTIVE_TRIP, activeUid, {
-      activeDestinationId,
-      routeStops: activeDestination.stops,
-      rebalanceApplied: false,
-    });
-    persistExpenses([], activeUid);
+    void clearPersistedItinerary(activeUid);
   };
 
   const declineTripInvite = async (invite: TripInvite) => {
@@ -2342,11 +2348,17 @@ export const PrayanaProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     if (mode === 'ACTIVATE') {
+      explicitlyClearedItineraryRef.current = false;
       skipNextStopResetRef.current = true;
       setActiveDestinationId(p.destinationId);
       setRouteStops(p.stops);
       setActiveTrip(importedTrip);
       setHasPlannedTrip(true);
+      void persistTrip(importedTrip, activeUid, {
+        activeDestinationId: p.destinationId,
+        routeStops: p.stops,
+        rebalanceApplied: false,
+      });
       setActiveView('ITINERARY_OUTPUT');
       setActiveCockpitTab('ROUTE_TIMELINE');
     }

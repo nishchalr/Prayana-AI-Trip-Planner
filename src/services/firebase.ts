@@ -73,7 +73,8 @@ export interface UserWorkspaceSnapshot {
     initialized: boolean;
   };
   trip?: {
-    activeTrip?: ActiveTrip;
+    activeTrip?: ActiveTrip | null;
+    hasPlannedTrip?: boolean;
     activeDestinationId?: string;
     routeStops?: MonolithStop[];
     rebalanceApplied?: boolean;
@@ -421,6 +422,7 @@ export async function persistTrip(
   try {
     const payload = {
       activeTrip: trip,
+      hasPlannedTrip: true,
       activeDestinationId: extras?.activeDestinationId ?? trip.destinationId,
       routeStops: extras?.routeStops,
       rebalanceApplied: extras?.rebalanceApplied ?? false,
@@ -428,6 +430,7 @@ export async function persistTrip(
     };
     writeUserCache(uid, {
       activeTrip: payload.activeTrip,
+      hasPlannedTrip: true,
       activeDestinationId: payload.activeDestinationId,
       routeStops: payload.routeStops,
       rebalanceApplied: payload.rebalanceApplied,
@@ -442,6 +445,43 @@ export async function persistTrip(
     }
   } catch (err) {
     console.warn('Firestore trip persistence warning:', err);
+  }
+}
+
+/**
+ * Clear active itinerary, expenses, bookings & cached P2P trips locally and in Cloud Firestore.
+ */
+export async function clearPersistedItinerary(uid?: string): Promise<void> {
+  try {
+    writeUserCache(uid, {
+      activeTrip: null,
+      hasPlannedTrip: false,
+      routeStops: [],
+      rebalanceApplied: false,
+      expenses: [],
+    });
+    const scopedUid = uid || 'guest';
+    localStorage.removeItem(`prayana_dining_res_${scopedUid}`);
+    localStorage.removeItem(`prayana_stay_res_${scopedUid}`);
+    localStorage.removeItem(`prayana_saved_p2p_trips_${scopedUid}`);
+
+    if (canSyncCloud(uid) && db) {
+      await Promise.allSettled([
+        setDoc(doc(db, 'users', uid, 'data', 'trip'), {
+          activeTrip: null,
+          hasPlannedTrip: false,
+          routeStops: [],
+          rebalanceApplied: false,
+          updatedAt: new Date().toISOString(),
+        }),
+        setDoc(doc(db, 'users', uid, 'data', 'expenses'), {
+          items: [],
+          updatedAt: new Date().toISOString(),
+        }),
+      ]);
+    }
+  } catch (err) {
+    console.warn('Clear itinerary persistence warning:', err);
   }
 }
 
@@ -523,7 +563,8 @@ export async function fetchUserWorkspace(uid: string): Promise<UserWorkspaceSnap
       if (tripSnap.exists()) {
         const d = tripSnap.data();
         snapshot.trip = {
-          activeTrip: d.activeTrip,
+          activeTrip: d.activeTrip ?? null,
+          hasPlannedTrip: d.hasPlannedTrip ?? Boolean(d.activeTrip),
           activeDestinationId: d.activeDestinationId,
           routeStops: d.routeStops,
           rebalanceApplied: d.rebalanceApplied,

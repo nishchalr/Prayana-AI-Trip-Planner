@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePrayana } from '../../context/PrayanaContext';
 import { CockpitTab } from '../../types';
@@ -226,12 +227,15 @@ export const ItineraryWorkspace: React.FC = () => {
           {/* 7th Icon: Clear / Delete Entire Itinerary */}
           <button
             type="button"
-            onClick={() => setIsClearModalOpen(true)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsClearModalOpen(true);
+            }}
             aria-label="Clear entire itinerary"
             title="Clear entire itinerary"
-            className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center border border-rose-500/35 text-rose-400/80 hover:bg-rose-500/15 bg-[var(--bg-surface)] transition-colors cursor-pointer"
+            className="relative z-20 w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center border border-rose-500/50 text-rose-500 hover:bg-rose-500 hover:text-white bg-[var(--bg-surface)] transition-colors cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5 pointer-events-none" />
           </button>
 
           <button
@@ -274,47 +278,54 @@ export const ItineraryWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* Clear Entire Itinerary Confirmation Modal */}
-      {isClearModalOpen && (
-        <div
-          onClick={() => setIsClearModalOpen(false)}
-          className="fixed inset-0 z-50 prayana-backdrop flex items-center justify-center p-4"
-        >
+      {/* Clear Entire Itinerary Confirmation Modal (Portaled to document.body at z-[120]) */}
+      {isClearModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm p-5 prayana-glass space-y-4 shadow-2xl"
+            onClick={() => setIsClearModalOpen(false)}
+            className="fixed inset-0 z-[120] prayana-backdrop flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Clear entire itinerary confirmation"
           >
-            <div className="text-[11px] text-[var(--ink-muted)] uppercase tracking-widest">
-              ITINERARY RESET
+            <div
+              data-lenis-prevent
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm p-5 prayana-glass border border-[var(--hairline-strong)] space-y-4 shadow-2xl font-mono text-[var(--ink-primary)]"
+            >
+              <div className="text-[11px] text-[var(--ink-muted)] uppercase tracking-widest">
+                ITINERARY RESET
+              </div>
+              <h3 className="font-serif text-2xl text-[var(--ink-primary)]">
+                Clear entire itinerary?
+              </h3>
+              <p className="text-[12px] text-[var(--ink-secondary)] font-sans leading-relaxed">
+                This removes the active trip, scheduled stops, logged expenses, and bookings from this workspace.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsClearModalOpen(false)}
+                  className="px-3.5 py-1.5 border border-[var(--hairline-strong)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  [ CANCEL ]
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearEntireItinerary();
+                    setIsClearModalOpen(false);
+                  }}
+                  className="px-3.5 py-1.5 border border-rose-500/70 bg-rose-500/20 text-rose-500 hover:bg-rose-500 hover:text-white font-bold text-[11px] transition-colors cursor-pointer"
+                >
+                  [ CLEAR ITINERARY ]
+                </button>
+              </div>
             </div>
-            <h3 className="font-serif text-2xl text-[var(--ink-primary)]">
-              Clear entire itinerary?
-            </h3>
-            <p className="text-[12px] text-[var(--ink-secondary)] font-sans">
-              This removes the active trip, scheduled stops, and logged expenses from this workspace.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsClearModalOpen(false)}
-                className="px-3.5 py-1.5 border border-[var(--hairline-strong)] text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                [ CANCEL ]
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearEntireItinerary();
-                  setIsClearModalOpen(false);
-                }}
-                className="px-3.5 py-1.5 border border-rose-400/50 bg-rose-500/20 text-rose-300 font-bold text-[11px] cursor-pointer"
-              >
-                [ CLEAR ITINERARY ]
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
