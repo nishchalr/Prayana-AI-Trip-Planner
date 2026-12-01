@@ -694,7 +694,11 @@ export const DualModeRouteMap: React.FC = () => {
                         onClick={() => setStopVisitStatus(stop.id, isSkipped ? 'UPCOMING' : 'SKIPPED')}
                         className={`px-2 py-0.5 border text-[10px] font-bold flex items-center gap-1 cursor-pointer ${
                           isSkipped
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                            ? isLight
+                              ? 'border-amber-700 bg-amber-500/15 text-amber-900'
+                              : 'border-amber-400 bg-amber-500/20 text-amber-300'
+                            : isLight
+                            ? 'border-[var(--hairline-strong)] text-ink-secondary hover:border-amber-700 hover:text-amber-900'
                             : 'border-[var(--hairline-strong)] text-ink-secondary hover:text-amber-300'
                         }`}
                       >

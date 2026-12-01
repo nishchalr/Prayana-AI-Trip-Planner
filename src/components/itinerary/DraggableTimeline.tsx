@@ -34,6 +34,7 @@ interface TimelineStopItemProps {
   totalCount: number;
   totalDays: number;
   activeDay: number;
+  isLight: boolean;
   isSelected: boolean;
   isHovered: boolean;
   onHover: (id: string | null) => void;
@@ -51,6 +52,7 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
   totalCount,
   totalDays,
   activeDay,
+  isLight,
   isSelected,
   isHovered,
   onHover,
@@ -80,9 +82,13 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
       className={`metallic-sheen relative pl-4 pr-3 py-3 border transition-colors overflow-hidden ${
         isVisited
-          ? 'bg-[#121D17] border-semantic-nominal/50'
+          ? isLight
+            ? 'bg-emerald-50 border-emerald-700/45'
+            : 'bg-emerald-950/35 border-semantic-nominal/50'
           : isSkipped
-          ? 'bg-[#141414]/70 border-[rgba(242,240,235,0.08)] opacity-60'
+          ? isLight
+            ? 'bg-[#EAE8E1]/85 border-[var(--hairline)] opacity-75'
+            : 'bg-[#141414]/70 border-[rgba(242,240,235,0.08)] opacity-60'
           : isSelected
           ? 'border-ink-primary bg-[#1C1C1C] shadow-lg ring-1 ring-[#F2F0EB]/20'
           : isHovered
@@ -199,7 +205,11 @@ const TimelineStopItem: React.FC<TimelineStopItemProps> = ({
               onClick={() => onSetVisitStatus(stop.id, isSkipped ? 'UPCOMING' : 'SKIPPED')}
               className={`px-2 py-1 border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
                 isSkipped
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                  ? isLight
+                    ? 'border-amber-700 bg-amber-500/15 text-amber-900'
+                    : 'border-amber-400 bg-amber-500/20 text-amber-300'
+                  : isLight
+                  ? 'border-[var(--hairline-strong)] bg-[#F4F3EF] text-ink-secondary hover:border-amber-700 hover:text-amber-900'
                   : 'border-[rgba(242,240,235,0.2)] bg-[#1A1A1A] text-ink-secondary hover:border-amber-400 hover:text-amber-300'
               }`}
             >
@@ -377,6 +387,7 @@ export const DraggableTimeline: React.FC = () => {
                   totalCount={dayRouteStops.length}
                   totalDays={totalDays}
                   activeDay={activeDay}
+                  isLight={theme === 'light'}
                   isSelected={isSelected}
                   isHovered={isHovered}
                   onHover={setHoveredStopId}
